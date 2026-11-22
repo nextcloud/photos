@@ -4,7 +4,9 @@
 -->
 
 <template>
-	<div class="location-map">
+	<div
+		class="location-map"
+		:class="{ 'location-map--pickable': pickable }">
 		<div
 			ref="mapEl"
 			class="location-map__canvas"
@@ -19,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import type { PhotoLocation } from '../utils/exif.ts'
 import type { PhotosMapMarkerHandle } from '../utils/mapMarkers.ts'
 
 import { t } from '@nextcloud/l10n'
@@ -48,24 +51,59 @@ const props = withDefaults(defineProps<{
 	 * The name of the location
 	 */
 	name?: string
+
+	/**
+	 * Zoom level the map opens at
+	 */
+	zoom?: number
+
+	/**
+	 * Whether the marker of the location is left out
+	 */
+	hideMarker?: boolean
+
+	/**
+	 * Whether the map can be moved around and a location picked by clicking it
+	 */
+	pickable?: boolean
 }>(), {
 	height: '250px',
 	name: '',
+	zoom: 13,
+	hideMarker: false,
+	pickable: false,
 })
 
-/** Zoom level used for the static location preview. */
-const previewZoom = 13
+const emit = defineEmits<{
+	(event: 'pick', location: PhotoLocation): void
+}>()
 
 const mapEl = useTemplateRef<HTMLDivElement>('mapEl')
 
 const { map, error: mapError } = usePhotosMap({
 	container: mapEl,
 	getCenter: () => [props.latitude, props.longitude],
-	getZoom: () => previewZoom,
-	interactive: false,
+	getZoom: () => props.zoom,
+	interactive: props.pickable,
 })
 
 let markerHandle: PhotosMapMarkerHandle | undefined
+
+function updateMarker(): void {
+	markerHandle?.destroy()
+	markerHandle = undefined
+
+	const currentMap = map.value
+	if (currentMap === undefined || props.hideMarker) {
+		return
+	}
+
+	markerHandle = createLocationMapMarker(
+		currentMap,
+		[props.latitude, props.longitude],
+		props.name,
+	)
+}
 
 watch(map, (currentMap) => {
 	markerHandle?.destroy()
@@ -75,28 +113,29 @@ watch(map, (currentMap) => {
 		return
 	}
 
-	markerHandle = createLocationMapMarker(
-		currentMap,
-		[props.latitude, props.longitude],
-		props.name,
-	)
+	if (props.pickable) {
+		currentMap.on('click', (event) => {
+			emit('pick', {
+				latitude: event.lngLat.lat,
+				longitude: event.lngLat.lng,
+			})
+		})
+	}
+
+	updateMarker()
 })
 
 watch(() => [props.latitude, props.longitude] as const, ([latitude, longitude]) => {
 	const coordinates = toLngLat([latitude, longitude])
 	map.value?.jumpTo({ center: coordinates })
-	markerHandle?.marker.setLngLat(coordinates)
 })
 
-watch(() => props.name, (name) => {
-	const currentMap = map.value
-	if (currentMap === undefined) {
-		return
-	}
+watch(() => [props.name, props.hideMarker] as const, () => {
+	updateMarker()
+})
 
-	const coordinates: [number, number] = [props.latitude, props.longitude]
-	markerHandle?.destroy()
-	markerHandle = createLocationMapMarker(currentMap, coordinates, name)
+watch(() => props.zoom, (zoom) => {
+	map.value?.setZoom(zoom)
 })
 
 onBeforeUnmount(() => {
@@ -109,6 +148,10 @@ onBeforeUnmount(() => {
 .location-map {
 	position: relative;
 	margin: 16px;
+
+	&--pickable {
+		cursor: crosshair;
+	}
 
 	&__canvas {
 		border-radius: var(--border-radius-large);
@@ -138,21 +181,6 @@ onBeforeUnmount(() => {
 		color: var(--color-main-text);
 		box-shadow: 0 1px 4px var(--color-box-shadow);
 		font-size: var(--default-font-size);
-		line-height: 1.3;
-		text-align: center;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	&__pin {
-		width: 18px;
-		height: 18px;
-		border: 2px solid var(--color-main-background);
-		border-radius: 50% 50% 50% 0;
-		background-color: var(--color-primary-element);
-		transform: rotate(-45deg);
-		box-shadow: 0 1px 4px var(--color-box-shadow);
 	}
 }
 </style>
