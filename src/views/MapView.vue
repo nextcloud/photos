@@ -51,6 +51,13 @@
 				{{ t('photos', 'Could not load the map. Check your connection.') }}
 			</p>
 		</div>
+
+		<MapTimeRange
+			v-if="monthRange && monthRange[0] < monthRange[1]"
+			v-model:start="rangeStart"
+			v-model:end="rangeEnd"
+			:min="monthRange[0]"
+			:max="monthRange[1]" />
 	</div>
 </template>
 
@@ -71,12 +78,14 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import MapIcon from 'vue-material-design-icons/Map.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
+import MapTimeRange from '../components/MapTimeRange.vue'
 import { useLoadedPhotos } from '../composables/useLoadedPhotos.ts'
 import { usePhotosMap } from '../composables/usePhotosMap.ts'
 import { isMapsInstalled } from '../services/IsMapsInstalled.ts'
 import { getPreviewUrl } from '../utils/fileUtils.ts'
 import { clusterMarkers } from '../utils/mapClusters.ts'
 import { toLngLat } from '../utils/maplibre.ts'
+import { filterByMonthRange, getMonthRange } from '../utils/mapTimeRange.ts'
 
 defineProps<{
 	rootTitle: string
@@ -111,6 +120,15 @@ const geotaggedPhotos = computed<PhotoFile[]>(() => photos.value.filter((photo) 
 		&& !(latitude === 0 && longitude === 0)
 }))
 
+const getMonth = (photo: PhotoFile) => photo.attributes.month
+const monthRange = computed(() => getMonthRange(geotaggedPhotos.value, getMonth))
+// Month indices of the oldest and the newest month whose photos are shown,
+// left undefined at the ends of the range so that newly loaded photos are not
+// cut off.
+const rangeStart = ref<number>()
+const rangeEnd = ref<number>()
+const shownPhotos = computed(() => filterByMonthRange(geotaggedPhotos.value, getMonth, rangeStart.value, rangeEnd.value))
+
 const center = ref<LatLng>([20, 0])
 const zoom = ref(2)
 const mapZoom = ref(zoom.value)
@@ -122,9 +140,10 @@ const { map, error: mapError } = usePhotosMap({
 	container: mapEl,
 	getCenter: () => center.value,
 	getZoom: () => zoom.value,
+
 })
 
-const clusters = computed<MapCluster<PhotoFile>[]>(() => clusterMarkers(geotaggedPhotos.value, getCoordinates, mapZoom.value, CLUSTER_RADIUS))
+const clusters = computed<MapCluster<PhotoFile>[]>(() => clusterMarkers(shownPhotos.value, getCoordinates, mapZoom.value, CLUSTER_RADIUS))
 
 // The view is centered on the photos loaded first, and left alone afterwards so
 // that the map does not move under the user while more photos are coming in.
@@ -132,6 +151,9 @@ watch(geotaggedPhotos, () => {
 	fitMapToPhotos()
 	syncMarkers()
 }, { immediate: true })
+
+// A changed time range swaps the markers without moving the map.
+watch(shownPhotos, syncMarkers)
 
 watch(map, (currentMap) => {
 	if (currentMap === undefined) {
@@ -205,7 +227,7 @@ function getCoordinates(photo: PhotoFile): LatLng {
  * @param photo - The photo to open in the viewer
  */
 function openPhoto(photo: PhotoFile): void {
-	getViewer().open(geotaggedPhotos.value, photo)
+	getViewer().open(shownPhotos.value, photo)
 }
 
 /**
