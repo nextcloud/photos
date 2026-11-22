@@ -14,6 +14,14 @@
 				<dt>{{ t('photos', 'Taken') }}</dt>
 				<dd>{{ takenAt }}</dd>
 			</div>
+			<div v-if="fileSize !== ''" class="photo-metadata__entry">
+				<dt>{{ t('photos', 'Size') }}</dt>
+				<dd>
+					{{ fileSize }}<template v-if="dimensions !== ''">
+						· {{ dimensions }}
+					</template>
+				</dd>
+			</div>
 			<div v-for="entry in exifEntries" :key="entry.label" class="photo-metadata__entry">
 				<dt>{{ entry.label }}</dt>
 				<dd>{{ entry.value }}</dd>
@@ -46,6 +54,7 @@
 <script lang="ts" setup>
 import type { PhotoExif } from '../utils/exif.ts'
 
+import { formatFileSize } from '@nextcloud/files'
 import { translate as t } from '@nextcloud/l10n'
 import { computed, defineAsyncComponent } from 'vue'
 import { formatCoordinates, formatTakenAt, getExifSummary, getPhotoLocation } from '../utils/exif.ts'
@@ -56,12 +65,22 @@ const props = defineProps<{
 	metadata: PhotoExif
 	/** Name of the photo file, left out when the surrounding view already shows it. */
 	basename?: string
+	/** Size of the photo file in bytes. */
+	size?: number
 }>()
 
 // The map is heavy and only ever needed for photos which carry a position.
 const LocationMap = defineAsyncComponent(() => import('./LocationMap.vue'))
 
 const takenAt = computed(() => formatTakenAt(props.metadata.takenAt))
+const fileSize = computed(() => props.size === undefined ? '' : formatFileSize(props.size))
+const dimensions = computed(() => {
+	const width = Number(props.metadata.ifd0?.ImageWidth)
+	const height = Number(props.metadata.ifd0?.ImageLength)
+	return Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0
+		? `${width} × ${height}`
+		: ''
+})
 const exifEntries = computed(() => getExifSummary(props.metadata))
 const location = computed(() => getPhotoLocation(props.metadata.gps))
 </script>
