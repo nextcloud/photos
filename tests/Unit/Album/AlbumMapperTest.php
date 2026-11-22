@@ -15,6 +15,7 @@ use OCA\Photos\Album\AlbumWithFiles;
 use OCA\Photos\AuditLog\Operation;
 use OCA\Photos\Filters\FiltersManager;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Comments\ICommentsManager;
 use OCP\Constants;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -83,6 +84,7 @@ class AlbumMapperTest extends TestCase {
 			$this->secureRandom,
 			$this->filtersManager,
 			$eventDispatcher,
+			$this->createMock(ICommentsManager::class),
 		);
 	}
 
