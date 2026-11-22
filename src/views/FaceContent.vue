@@ -114,6 +114,17 @@
 							{{ t('photos', 'Remove from favorites') }}
 						</NcActionButton>
 						<NcActionButton
+							v-if="socialEnabled"
+							:closeAfterClick="true"
+							:disabled="!canPostToSocial(selectedPhotos)"
+							:description="canPostToSocial(selectedPhotos) ? '' : t('photos', 'Up to {count} photos, no videos', { count: MAX_SOCIAL_PHOTOS })"
+							@click="showSocialPost = true">
+							<template #icon>
+								<SendOutline />
+							</template>
+							{{ t('photos', 'Post to Social') }}
+						</NcActionButton>
+						<NcActionButton
 							v-if="otherFaceName === undefined"
 							:closeAfterClick="true"
 							@click="showMoveModal = true">
@@ -225,6 +236,11 @@
 			@closing="showMoveModal = false">
 			<FaceMergeForm :firstFace="faceName" @select="handleMove($event, selectedFileIds)" />
 		</NcDialog>
+
+		<PostToSocialDialog
+			v-if="showSocialPost"
+			:photos="selectedPhotos"
+			@close="showSocialPost = false" />
 	</div>
 </template>
 
@@ -258,12 +274,15 @@ import Download from 'vue-material-design-icons/TrayArrowDown.vue'
 import FaceMergeForm from '../components/Faces/FaceMergeForm.vue'
 import FileComponent from '../components/FileComponent.vue'
 import FilesListViewer from '../components/FilesListViewer.vue'
+import PostToSocialDialog from '../components/PostToSocialDialog.vue'
 import { useFetchFaces } from '../composables/useFetchFaces.ts'
 import { useFilesSelection } from '../composables/useFilesSelection.ts'
 import { downloadFiles } from '../services/downloadFiles.ts'
 import { logger } from '../services/logger.ts'
+import { canPostToSocial, isSocialEnabled, MAX_SOCIAL_PHOTOS } from '../services/socialPost.ts'
 import { useFacesStore } from '../store/faces.ts'
 import { useFilesStore } from '../store/files.ts'
+import { toPhotoTarget } from '../utils/fileUtils.ts'
 
 const props = withDefaults(defineProps<{
 	faceName?: string
@@ -283,6 +302,8 @@ const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
 
 const showMoveModal = ref(false)
 const showTogetherModal = ref(false)
+const showSocialPost = ref(false)
+const socialEnabled = isSocialEnabled()
 const showMergeModal = ref(false)
 const showRenameModal = ref(false)
 const loadingCount = ref(0)
@@ -298,6 +319,8 @@ const faceFileIds = computed<string[]>(() => props.otherFaceName === undefined
 	: facesStore.getFileIdsTogether(props.faceName, props.otherFaceName))
 
 const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(() => faceFileIds.value.filter((fileId) => files.value[fileId] !== undefined))
+
+const selectedPhotos = computed(() => selectedFileIds.value.map((fileId) => toPhotoTarget(filesStore.files[fileId])))
 
 // Favorite all selection if at least one file is not on the favorites.
 const shouldFavoriteSelection = computed<boolean>(() => selectedFileIds.value.some((fileId) => filesStore.files[fileId].attributes.favorite === 0))
