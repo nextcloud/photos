@@ -149,6 +149,17 @@
 						</NcActionButton>
 
 						<NcActionButton
+							v-if="sharingEnabled"
+							:closeAfterClick="true"
+							data-cy-header-action="share-selection"
+							@click="quickShareFileIds = selectedFileIds">
+							{{ t('photos', 'Share link') }}
+							<template #icon>
+								<LinkVariant />
+							</template>
+						</NcActionButton>
+
+						<NcActionButton
 							v-if="shouldFavoriteSelection"
 							:closeAfterClick="true"
 							:aria-label="t('photos', 'Mark selection as favorite')"
@@ -252,6 +263,11 @@
 			@close="showAlbumPicker = false">
 			<AlbumPicker @albumPicked="addSelectionToAlbum" />
 		</NcModal>
+
+		<QuickShareDialog
+			v-if="quickShareFileIds.length > 0"
+			:fileIds="quickShareFileIds"
+			@close="quickShareFileIds = []" />
 	</div>
 </template>
 
@@ -276,6 +292,7 @@ import NcModal from '@nextcloud/vue/components/NcModal'
 import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import FolderAlertOutline from 'vue-material-design-icons/FolderAlertOutline.vue'
+import LinkVariant from 'vue-material-design-icons/LinkVariant.vue'
 import Play from 'vue-material-design-icons/Play.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import PlusBoxMultipleOutline from 'vue-material-design-icons/PlusBoxMultipleOutline.vue'
@@ -287,6 +304,7 @@ import DownloadOutline from 'vue-material-design-icons/TrayArrowDown.vue'
 import ViewGridOutline from 'vue-material-design-icons/ViewGridOutline.vue'
 import AlbumForm from '../components/Albums/AlbumForm.vue'
 import AlbumPicker from '../components/Albums/AlbumPicker.vue'
+import QuickShareDialog from '../components/Albums/QuickShareDialog.vue'
 import DateScrubber from '../components/DateScrubber.vue'
 import FileComponent from '../components/FileComponent.vue'
 import FilesListViewer from '../components/FilesListViewer.vue'
@@ -350,6 +368,9 @@ let headerObserver: ResizeObserver | undefined
 
 const showAlbumCreationForm = ref(false)
 const showAlbumPicker = ref(false)
+// Photos the share link dialog is open for, none while it is closed.
+const quickShareFileIds = ref<string[]>([])
+const sharingEnabled = OC.Share !== undefined
 const appContent = document.getElementById('app-content-vue')
 // Month section at the top of the grid, or the one picked in the
 // DateScrubber while the grid scrolls to it.
