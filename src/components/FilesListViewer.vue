@@ -22,7 +22,11 @@
 			</template>
 		</NcEmptyContent>
 
-		<TiledLayout ref="tiledLayout" :baseHeight="baseHeight" :sections="itemsBySections">
+		<TiledLayout
+			ref="tiledLayout"
+			:baseHeight="baseHeight"
+			:groupHeaderHeight="groupHeaderHeight"
+			:sections="itemsBySections">
 			<template #default="{ tiledSections }">
 				<VirtualScrolling
 					ref="virtualScrolling"
@@ -54,6 +58,12 @@
 
 							<ul>
 								<template v-for="(row, rowIndex) of section.rows" :key="row.key">
+									<li
+										v-if="row.groupId !== undefined"
+										class="files-list-viewer__group-header"
+										:style="{ 'flex-basis': '100%', height: `${row.height}px` }">
+										<slot :file="{ id: row.groupId }" :isGroupHeader="true" />
+									</li>
 									<!--
 									We are subtracting 1 from flex-basis to compensate for rounding issues.
 									The flex algo will then compensate with flex-grow.
@@ -62,7 +72,7 @@
 									<li
 										v-for="item of row.items"
 										:key="item.key"
-										:class="{ 'last-tiled-rows': rowIndex === section.rows.length - 1 }"
+										:class="{ 'last-tiled-rows': rowIndex === section.rows.length - 1 || section.rows[rowIndex + 1]?.groupId !== undefined }"
 										:data-tile-id="showPlaceholders ? undefined : item.id"
 										:style="{ 'flex-basis': `${item.width - 1}px`, height: `${item.height}px` }">
 										<!-- Placeholder when initial loading -->
@@ -91,7 +101,7 @@
 <script setup lang="ts">
 import type { File, Node } from '@nextcloud/files'
 import type { FileSelectRectangle } from '../composables/useFilesSelection.ts'
-import type { TiledItem, TiledSection } from '../services/TiledLayout.ts'
+import type { Section, TiledItem, TiledSection } from '../services/TiledLayout.ts'
 import type { PhotoFile } from '../store/files.ts'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -113,6 +123,8 @@ const props = withDefaults(defineProps<{
 	fileIdsBySection?: Record<string, string[]>
 	// The list of sorted sections.
 	sections?: string[]
+	// Optional groups splitting the sections, each one shown under its own header.
+	groupsBySection?: Record<string, { id: string, fileIds: string[] }[]>
 	// Whether we should display a loading indicator.
 	loading?: boolean
 	// Message to display when there is no files.
@@ -123,6 +135,8 @@ const props = withDefaults(defineProps<{
 	baseHeight?: number
 	// The height to use for section headers.
 	sectionHeaderHeight?: number
+	// The height to use for group headers.
+	groupHeaderHeight?: number
 	// The containerElement props to forward to TileLayout.
 	containerElement?: HTMLElement | null
 	// The useWindow props to forward to TileLayout.
@@ -137,11 +151,13 @@ const props = withDefaults(defineProps<{
 	fileIds: undefined,
 	fileIdsBySection: undefined,
 	sections: undefined,
+	groupsBySection: undefined,
 	loading: false,
 	emptyMessage: '',
 	emptyDescription: '',
 	baseHeight: 200,
 	sectionHeaderHeight: 75,
+	groupHeaderHeight: 48,
 	containerElement: null,
 	useWindow: false,
 	topInset: 0,
@@ -158,8 +174,8 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
-	// Section headers only carry the section id as file id.
-	default(props: { file: Pick<TiledItem, 'id'>, isHeader?: boolean }): unknown
+	// Section and group headers only carry the section or group id as file id.
+	default(props: { file: Pick<TiledItem, 'id'>, isHeader?: boolean, isGroupHeader?: boolean }): unknown
 }>()
 
 defineExpose({ scrollToSection })
@@ -184,7 +200,7 @@ const placeholderFiles: TiledItem[] = Array(20).fill(0).map((_, index) => {
 
 const showPlaceholders = computed<boolean>(() => props.loading && (props.fileIds?.length === 0 || props.sections?.length === 0))
 
-const itemsBySections = computed<{ id: string, items: TiledItem[] }[]>(() => {
+const itemsBySections = computed<Section[]>(() => {
 	if (props.fileIds !== undefined) {
 		if (showPlaceholders.value) {
 			return [{ id: '', items: placeholderFiles }]
@@ -193,9 +209,7 @@ const itemsBySections = computed<{ id: string, items: TiledItem[] }[]>(() => {
 		return [
 			{
 				id: '',
-				items: props.fileIds
-					.filter((fileId) => files.value[fileId])
-					.map(mapFileToItem),
+				items: fileIdsToItems(props.fileIds),
 			},
 		]
 	}
@@ -206,11 +220,19 @@ const itemsBySections = computed<{ id: string, items: TiledItem[] }[]>(() => {
 		}
 
 		return props.sections.map((sectionId) => {
+			const groups = props.groupsBySection?.[sectionId]
+			if (groups !== undefined) {
+				const tiledGroups = groups.map(({ id, fileIds }) => ({ id, items: fileIdsToItems(fileIds) }))
+				return {
+					id: sectionId,
+					items: tiledGroups.flatMap(({ items }) => items),
+					groups: tiledGroups,
+				}
+			}
+
 			return {
 				id: sectionId,
-				items: (props.fileIdsBySection?.[sectionId] ?? [])
-					.filter((fileId) => files.value[fileId])
-					.map(mapFileToItem),
+				items: fileIdsToItems(props.fileIdsBySection?.[sectionId] ?? []),
 			}
 		})
 	}
@@ -272,6 +294,12 @@ function onCurrentSection(sectionId: string): void {
 	if (props.sections?.includes(sectionId)) {
 		emit('currentSection', sectionId)
 	}
+}
+
+function fileIdsToItems(fileIds: string[]): TiledItem[] {
+	return fileIds
+		.filter((fileId) => files.value[fileId])
+		.map(mapFileToItem)
 }
 
 function mapFileToItem(fileId: string): TiledItem {
