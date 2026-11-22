@@ -17,6 +17,7 @@ use OCP\Files\Node;
 use OCP\Files\Search\ISearchQuery;
 use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IStorage;
+use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Share\IShare;
@@ -46,6 +47,7 @@ class FiltersManagerTest extends TestCase {
 			$this->userConfigService,
 			$this->userManager,
 			$this->createMock(ISystemTagManager::class),
+			$this->createMock(IFilesMetadataManager::class),
 		);
 	}
 
