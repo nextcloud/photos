@@ -44,6 +44,14 @@
 			<div
 				ref="mapEl"
 				class="photos-map__map" />
+			<NcButton
+				class="photos-map__area-button"
+				@click="showPhotosInArea">
+				<template #icon>
+					<ImageSearchOutline :size="20" />
+				</template>
+				{{ t('photos', 'Show photos in this area') }}
+			</NcButton>
 			<p
 				v-if="mapError !== null"
 				class="photos-map__error"
@@ -51,6 +59,26 @@
 				{{ t('photos', 'Could not load the map. Check your connection.') }}
 			</p>
 		</div>
+
+		<NcDialog
+			:open="areaPhotos !== undefined"
+			:name="n('photos', '%n photo in this area', '%n photos in this area', areaPhotos?.length ?? 0)"
+			size="large"
+			contentClasses="photos-map__area"
+			@update:open="areaPhotos = undefined">
+			<FilesListViewer
+				class="photos-map__area-photos"
+				:fileIds="areaFileIds"
+				:emptyMessage="t('photos', 'No photos in this area')"
+				:baseHeight="isMobile ? 120 : 200">
+				<template #default="{ file }">
+					<FileComponent
+						:file="filesStore.files[file.id]"
+						:allowSelection="false"
+						@click="openAreaPhoto" />
+				</template>
+			</FilesListViewer>
+		</NcDialog>
 	</div>
 </template>
 
@@ -64,17 +92,24 @@ import type { PhotosMapMarkerHandle } from '../utils/mapMarkers.ts'
 import { n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { getViewer } from '@nextcloud/viewer'
+import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { Marker } from 'maplibre-gl'
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import ImageSearchOutline from 'vue-material-design-icons/ImageSearchOutline.vue'
 import MapIcon from 'vue-material-design-icons/Map.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
+import FileComponent from '../components/FileComponent.vue'
+import FilesListViewer from '../components/FilesListViewer.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
 import { useLoadedPhotos } from '../composables/useLoadedPhotos.ts'
 import { usePhotosMap } from '../composables/usePhotosMap.ts'
 import { isMapsInstalled } from '../services/IsMapsInstalled.ts'
+import { useFilesStore } from '../store/files.ts'
 import { getPreviewUrl } from '../utils/fileUtils.ts'
+import { itemsInBounds } from '../utils/mapBounds.ts'
 import { clusterMarkers } from '../utils/mapClusters.ts'
 import { toLngLat } from '../utils/maplibre.ts'
 
@@ -103,6 +138,8 @@ const THUMBNAIL_SIZE = 64
 const mapsAppUrl = generateUrl('/apps/maps')
 
 const { photos, loading, loadPhotos } = useLoadedPhotos()
+const filesStore = useFilesStore()
+const isMobile = useIsMobile()
 
 const geotaggedPhotos = computed<PhotoFile[]>(() => photos.value.filter((photo) => {
 	const [latitude, longitude] = getCoordinates(photo)
@@ -123,6 +160,10 @@ const { map, error: mapError } = usePhotosMap({
 	getCenter: () => center.value,
 	getZoom: () => zoom.value,
 })
+
+/** The photos of the visible area, while they are shown as a grid. */
+const areaPhotos = shallowRef<PhotoFile[]>()
+const areaFileIds = computed(() => areaPhotos.value?.map(({ fileid }) => String(fileid)) ?? [])
 
 const clusters = computed<MapCluster<PhotoFile>[]>(() => clusterMarkers(geotaggedPhotos.value, getCoordinates, mapZoom.value, CLUSTER_RADIUS))
 
@@ -206,6 +247,23 @@ function getCoordinates(photo: PhotoFile): LatLng {
  */
 function openPhoto(photo: PhotoFile): void {
 	getViewer().open(geotaggedPhotos.value, photo)
+}
+
+function showPhotosInArea(): void {
+	if (map.value) {
+		areaPhotos.value = itemsInBounds(geotaggedPhotos.value, getCoordinates, map.value.getBounds())
+	}
+}
+
+/**
+ * @param fileid - The photo of the grid to open in the viewer
+ */
+function openAreaPhoto(fileid: number): void {
+	const shown = areaPhotos.value ?? []
+	const photo = shown.find((areaPhoto) => areaPhoto.fileid === fileid)
+	if (photo) {
+		getViewer().open(shown, photo)
+	}
 }
 
 /**
@@ -432,6 +490,25 @@ function onClusterClick(cluster: MapCluster<PhotoFile>): void {
 		line-height: 22px;
 		text-align: center;
 	}
+	&__area-button {
+		position: absolute;
+		inset-block-start: var(--gap-2, 8px);
+		inset-inline-end: var(--gap-2, 8px);
+		z-index: 2;
+	}
+}
+
+:deep(.photos-map__area) {
+	display: flex;
+	height: 70vh;
+	// The grid scrolls on its own, its scrollbar at the edge of the dialog.
+	padding-inline-end: 0 !important;
+}
+
+.photos-map__area-photos {
+	flex-grow: 1;
+	min-width: 0;
+	height: 100%;
 }
 
 // The illustration stands in for the icon, so it must not be held to the icon size.
