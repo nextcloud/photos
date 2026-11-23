@@ -48,7 +48,7 @@
 					<NcActionButton
 						:closeAfterClick="true"
 						:aria-label="t('photos', 'Rename person')"
-						@click="showRenameModal = true">
+						@click="openRenameModal">
 						<template #icon>
 							<PencilOutline />
 						</template>
@@ -133,6 +133,15 @@
 						</NcActionButton>
 					</template>
 					<NcActionButton
+						v-if="contact !== undefined"
+						:closeAfterClick="true"
+						@click="handleUseAsContactPicture">
+						<template #icon>
+							<AccountBoxOutline />
+						</template>
+						{{ t('photos', 'Use as contact picture') }}
+					</NcActionButton>
+					<NcActionButton
 						v-if="otherFaceName === undefined"
 						:closeAfterClick="true"
 						@click="handleDeleteFace">
@@ -145,11 +154,24 @@
 			</div>
 		</div>
 
+		<div v-if="contact?.birthday" class="face__contact">
+			<span>{{ t('photos', 'Birthday: {date}', { date: formatDayAndMonth(contact.birthday.month, contact.birthday.day) }) }}</span>
+			<NcButton
+				v-if="birthdayFileIds.length"
+				v-model:pressed="birthdaysOnly"
+				variant="tertiary">
+				<template #icon>
+					<CakeVariantOutline :size="20" />
+				</template>
+				{{ t('photos', 'Photos from birthdays') }}
+			</NcButton>
+		</div>
+
 		<FilesListViewer
 			v-if="face !== undefined"
 			class="face__photos"
 			:containerElement="appContent"
-			:fileIds="faceFileIds"
+			:fileIds="shownFileIds"
 			:emptyMessage="otherFaceName !== undefined ? t('photos', 'No photos of {first} and {second} together', { first: faceName, second: otherFaceName }) : ''"
 			:loading="loadingFiles || loadingFaces"
 			:selectable="true"
@@ -172,24 +194,38 @@
 			:name="t('photos', 'Rename person')"
 			closeOnClickOutside
 			size="small"
-			@closing="showRenameModal = false">
+			@closing="closeRenameModal">
 			<div class="rename-form">
 				<input
-					ref="nameInput"
+					v-model="newName"
 					v-focus
-					:value="faceName"
 					type="text"
 					name="name"
 					required
 					:placeholder="t('photos', 'Name of this person')"
-					@keydown.enter="handleRenameFace(nameInput!.value)">
+					@input="onNameInput"
+					@keydown.enter="handleRenameFace(newName)">
+				<ul v-if="suggestions.length" class="rename-form__contacts" :aria-label="t('photos', 'Name after a contact')">
+					<li v-for="suggestion in suggestions" :key="suggestion.url">
+						<NcButton
+							alignment="start"
+							variant="tertiary"
+							wide
+							@click="handleRenameFace(suggestion.fullName)">
+							<template #icon>
+								<AccountBoxOutline :size="20" />
+							</template>
+							{{ suggestion.fullName }}
+						</NcButton>
+					</li>
+				</ul>
 			</div>
 			<template #actions>
 				<NcButton
 					:aria-label="t('photos', 'Save.')"
 					variant="primary"
-					:disabled="nameInput !== null && nameInput.value.trim() === ''"
-					@click="handleRenameFace(nameInput!.value)">
+					:disabled="newName.trim() === ''"
+					@click="handleRenameFace(newName)">
 					<template #icon>
 						<NcLoadingIcon v-if="loadingCount" />
 						<SendOutline v-else />
@@ -230,11 +266,14 @@
 
 <script setup lang="ts">
 import type { Collection } from '../services/collectionFetcher.ts'
+import type { Contact } from '../utils/contacts.ts'
 import type { PhotoTarget } from '../utils/fileUtils.ts'
 
+import { showError, showSuccess } from '@nextcloud/dialogs'
 import { translatePlural as n, translate as t } from '@nextcloud/l10n'
 import { getViewer } from '@nextcloud/viewer'
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import debounce from 'debounce'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
@@ -243,10 +282,12 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import AccountBoxMultipleOutline from 'vue-material-design-icons/AccountBoxMultipleOutline.vue'
+import AccountBoxOutline from 'vue-material-design-icons/AccountBoxOutline.vue'
 import AccountMultipleOutline from 'vue-material-design-icons/AccountMultipleOutline.vue'
 import AccountSwitchOutline from 'vue-material-design-icons/AccountSwitchOutline.vue'
 import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import ArrowLeft from 'vue-material-design-icons/ArrowLeft.vue'
+import CakeVariantOutline from 'vue-material-design-icons/CakeVariantOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import Merge from 'vue-material-design-icons/Merge.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
@@ -258,12 +299,17 @@ import Download from 'vue-material-design-icons/TrayArrowDown.vue'
 import FaceMergeForm from '../components/Faces/FaceMergeForm.vue'
 import FileComponent from '../components/FileComponent.vue'
 import FilesListViewer from '../components/FilesListViewer.vue'
+import { useFaceCover } from '../composables/useFaceCover.ts'
 import { useFetchFaces } from '../composables/useFetchFaces.ts'
 import { useFilesSelection } from '../composables/useFilesSelection.ts'
+import { isContactsInstalled, searchContacts, setContactPhoto } from '../services/contacts.ts'
 import { downloadFiles } from '../services/downloadFiles.ts'
 import { logger } from '../services/logger.ts'
+import { confirmOperation } from '../store/collections.ts'
 import { useFacesStore } from '../store/faces.ts'
 import { useFilesStore } from '../store/files.ts'
+import { findContactByName, isAroundBirthday, suggestContacts } from '../utils/contacts.ts'
+import { formatDayAndMonth } from '../utils/dateUtils.ts'
 
 const props = withDefaults(defineProps<{
 	faceName?: string
@@ -279,13 +325,17 @@ const facesStore = useFacesStore()
 const filesStore = useFilesStore()
 const { fetchFaceContent, loadingFaces, loadingFiles, errorFetchingFaces, errorFetchingFiles } = useFetchFaces()
 
-const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
+const { getFaceCoverJpeg } = useFaceCover()
 
 const showMoveModal = ref(false)
 const showTogetherModal = ref(false)
 const showMergeModal = ref(false)
 const showRenameModal = ref(false)
+const newName = ref('')
 const loadingCount = ref(0)
+const contact = ref<Contact>()
+const suggestions = ref<Contact[]>([])
+const birthdaysOnly = ref(false)
 const appContent = document.getElementById('app-content-vue')
 
 const files = computed(() => filesStore.files)
@@ -298,6 +348,14 @@ const faceFileIds = computed<string[]>(() => props.otherFaceName === undefined
 	: facesStore.getFileIdsTogether(props.faceName, props.otherFaceName))
 
 const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(() => faceFileIds.value.filter((fileId) => files.value[fileId] !== undefined))
+
+const birthdayFileIds = computed<string[]>(() => {
+	const birthday = contact.value?.birthday
+	return birthday
+		? faceFileIds.value.filter((fileId) => files.value[fileId] && isAroundBirthday(new Date(files.value[fileId].attributes.timestamp * 1000), birthday))
+		: []
+})
+const shownFileIds = computed<string[]>(() => birthdaysOnly.value && birthdayFileIds.value.length ? birthdayFileIds.value : faceFileIds.value)
 
 // Favorite all selection if at least one file is not on the favorites.
 const shouldFavoriteSelection = computed<boolean>(() => selectedFileIds.value.some((fileId) => filesStore.files[fileId].attributes.favorite === 0))
@@ -337,6 +395,56 @@ function showTogether(otherFaceName: string): void {
 	router.push({ name: 'facetogether', params: { faceName: props.faceName, otherFaceName } })
 }
 
+// A person is linked to the contact carrying the same name.
+watch(() => props.faceName, async (faceName) => {
+	contact.value = undefined
+	birthdaysOnly.value = false
+	if (!isContactsInstalled || /^[0-9]+$/.test(faceName)) {
+		return
+	}
+	try {
+		const found = findContactByName(await searchContacts(faceName), faceName)
+		if (props.faceName === faceName) {
+			contact.value = found
+		}
+	} catch (error) {
+		logger.error('Failed to fetch the contact of the person', { error })
+	}
+}, { immediate: true })
+
+watch(birthdaysOnly, resetSelection)
+
+const fetchSuggestions = debounce(async (name: string) => {
+	try {
+		const found = suggestContacts(await searchContacts(name), name).filter((suggestion) => suggestion.fullName !== props.faceName)
+		// Drop the answer when the name changed in the meantime.
+		if (showRenameModal.value && newName.value.trim() === name) {
+			suggestions.value = found
+		}
+	} catch (error) {
+		logger.error('Failed to search contacts', { error })
+	}
+}, 300)
+
+function onNameInput(): void {
+	const name = newName.value.trim()
+	if (!isContactsInstalled || name.length < 2) {
+		suggestions.value = []
+		return
+	}
+	fetchSuggestions(name)
+}
+
+function openRenameModal(): void {
+	newName.value = props.faceName
+	showRenameModal.value = true
+}
+
+function closeRenameModal(): void {
+	showRenameModal.value = false
+	suggestions.value = []
+}
+
 function vFocus(el: HTMLElement): void {
 	nextTick(() => el.focus())
 }
@@ -352,7 +460,7 @@ function onPhotoDeleted(photo: PhotoTarget): void {
 }
 
 function openViewer(fileId: number): void {
-	getViewer().open(faceFileIds.value.map((fileId) => files.value[fileId]), files.value[fileId], { enableSidebar: false })
+	getViewer().open(shownFileIds.value.map((fileId) => files.value[fileId]), files.value[fileId], { enableSidebar: false })
 }
 
 async function handleRemoveFilesFromFace(fileIds: string[]): Promise<void> {
@@ -382,12 +490,32 @@ async function handleDeleteFace(): Promise<void> {
 async function handleRenameFace(faceName: string): Promise<void> {
 	try {
 		loadingCount.value++
-		showRenameModal.value = false
+		closeRenameModal()
 		const oldName = props.faceName
 		await facesStore.renameFace(oldName, faceName)
 		router.push({ name: 'facecontent', params: { faceName } })
 	} catch (error) {
 		logger.error('Failed to rename face', { error })
+	} finally {
+		loadingCount.value--
+	}
+}
+
+async function handleUseAsContactPicture(): Promise<void> {
+	const linkedContact = contact.value
+	if (linkedContact === undefined || !await confirmOperation(
+		t('photos', 'Use as contact picture'),
+		t('photos', 'The picture of the contact {name} will be replaced with the face of this person.', { name: linkedContact.fullName }),
+	)) {
+		return
+	}
+	try {
+		loadingCount.value++
+		await setContactPhoto(linkedContact, await getFaceCoverJpeg(props.faceName))
+		showSuccess(t('photos', 'Contact picture updated'))
+	} catch (error) {
+		logger.error('Failed to update the contact picture', { error })
+		showError(t('photos', 'Failed to update the contact picture'))
 	} finally {
 		loadingCount.value--
 	}
