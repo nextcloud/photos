@@ -21,6 +21,14 @@
 				</template>
 				{{ t('photos', 'Open the Maps app') }}
 			</NcButton>
+			<NcButton
+				v-if="map && geotaggedPhotos.length > 0"
+				v-model:pressed="playbackOpen">
+				<template #icon>
+					<MapMarkerPath :size="20" />
+				</template>
+				{{ t('photos', 'Play trip') }}
+			</NcButton>
 		</HeaderNavigation>
 
 		<NcEmptyContent
@@ -51,14 +59,22 @@
 				{{ t('photos', 'Could not load the map. Check your connection.') }}
 			</p>
 		</div>
+
+		<MapTripPlayback
+			v-if="playbackOpen && map !== undefined && geotaggedPhotos.length > 0"
+			:map="map"
+			:photos="geotaggedPhotos"
+			:getCoordinates
+			:createIcon
+			@close="playbackOpen = false" />
 	</div>
 </template>
 
 <script lang="ts" setup>
 import type { Marker as MapMarker } from 'maplibre-gl'
 import type { PhotoFile } from '../store/files.ts'
-import type { LatLng } from '../utils/maplibre.ts'
 import type { MapCluster } from '../utils/mapClusters.ts'
+import type { LatLng } from '../utils/maplibre.ts'
 import type { PhotosMapMarkerHandle } from '../utils/mapMarkers.ts'
 
 import { n, t } from '@nextcloud/l10n'
@@ -69,14 +85,16 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import MapIcon from 'vue-material-design-icons/Map.vue'
+import MapMarkerPath from 'vue-material-design-icons/MapMarkerPath.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
+import MapTripPlayback from '../components/MapTripPlayback.vue'
 import { useLoadedPhotos } from '../composables/useLoadedPhotos.ts'
 import { usePhotosMap } from '../composables/usePhotosMap.ts'
 import { isMapsInstalled } from '../services/IsMapsInstalled.ts'
 import { getPreviewUrl } from '../utils/fileUtils.ts'
-import { toLngLat } from '../utils/maplibre.ts'
 import { clusterMarkers } from '../utils/mapClusters.ts'
+import { toLngLat } from '../utils/maplibre.ts'
 
 defineProps<{
 	rootTitle: string
@@ -114,6 +132,7 @@ const mapZoom = ref(zoom.value)
 const mapEl = useTemplateRef<HTMLDivElement>('mapEl')
 const markersByCluster = new Map<string, PhotosMapMarkerHandle>()
 let hasCentered = false
+const playbackOpen = ref(false)
 
 const { map, error: mapError } = usePhotosMap({
 	container: mapEl,
@@ -121,8 +140,7 @@ const { map, error: mapError } = usePhotosMap({
 	getZoom: () => zoom.value,
 })
 
-const clusters = computed<MapCluster<PhotoFile>[]>(() =>
-	clusterMarkers(geotaggedPhotos.value, getCoordinates, mapZoom.value, CLUSTER_RADIUS))
+const clusters = computed<MapCluster<PhotoFile>[]>(() => clusterMarkers(geotaggedPhotos.value, getCoordinates, mapZoom.value, CLUSTER_RADIUS))
 
 // The view is centered on the photos loaded first, and left alone afterwards so
 // that the map does not move under the user while more photos are coming in.
@@ -315,6 +333,34 @@ function onClusterClick(cluster: MapCluster<PhotoFile>): void {
 		],
 		{ padding: MARKER_SIZE * 2, maxZoom: MAX_CLUSTER_ZOOM },
 	)
+}
+
+/**
+ * Create the element of the marker shown at a stop of the trip playback.
+ *
+ * @param stop - The stop the marker stands for
+ */
+function createIcon(stop: MapCluster<PhotoFile>): HTMLElement {
+	const [photo] = stop.items
+	const element = document.createElement('div')
+	element.className = 'photos-map-marker'
+
+	const thumbnail = document.createElement('img')
+	thumbnail.className = 'photos-map-marker__thumbnail'
+	thumbnail.src = getPreviewUrl(photo, THUMBNAIL_SIZE)
+	thumbnail.alt = ''
+	thumbnail.decoding = 'async'
+	element.append(thumbnail)
+
+	if (stop.items.length > 1) {
+		const count = document.createElement('span')
+		count.className = 'photos-map-marker__count'
+		count.textContent = String(stop.items.length)
+		count.setAttribute('aria-hidden', 'true')
+		element.append(count)
+	}
+
+	return element
 }
 </script>
 
