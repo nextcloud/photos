@@ -23,6 +23,7 @@ registerDavProperty('nc:metadata-photos-gps')
 registerDavProperty('nc:metadata-photos-place')
 // Needed by the places filter to match photos to GeoNames place collections.
 registerDavProperty('nc:metadata-photos-place-id')
+registerDavProperty('nc:metadata-photos-description')
 
 const app = createApp(PhotosApp)
 // several apps can share a page, and useId has to stay unique across them
