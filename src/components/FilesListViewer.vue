@@ -29,6 +29,7 @@
 					:useWindow="useWindow"
 					:containerElement="containerElement"
 					:sections="tiledSections"
+					:anchorPoint="anchorPoint"
 					:headerHeight="sectionHeaderHeight"
 					:topInset="topInset"
 					@needContent="needContent"
@@ -93,6 +94,7 @@ import type { File, Node } from '@nextcloud/files'
 import type { FileSelectRectangle } from '../composables/useFilesSelection.ts'
 import type { TiledItem, TiledSection } from '../services/TiledLayout.ts'
 import type { PhotoFile } from '../store/files.ts'
+import type { ViewportPoint } from '../utils/gridZoom.ts'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue'
@@ -123,6 +125,8 @@ const props = withDefaults(defineProps<{
 	baseHeight?: number
 	// The height to use for section headers.
 	sectionHeaderHeight?: number
+	// The anchorPoint props to forward to VirtualScrolling.
+	anchorPoint?: ViewportPoint | null
 	// The containerElement props to forward to TileLayout.
 	containerElement?: HTMLElement | null
 	// The useWindow props to forward to TileLayout.
@@ -142,6 +146,7 @@ const props = withDefaults(defineProps<{
 	emptyDescription: '',
 	baseHeight: 200,
 	sectionHeaderHeight: 75,
+	anchorPoint: null,
 	containerElement: null,
 	useWindow: false,
 	topInset: 0,
