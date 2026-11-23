@@ -463,6 +463,9 @@ function openViewer(fileId: number) {
 }
 
 function startSlideshow() {
+	if (timelinePhotos.value.length === 0) {
+		return
+	}
 	getViewer().open(timelinePhotos.value, timelinePhotos.value[0], { enableSidebar: true, startSlideshow: true })
 }
 
@@ -516,11 +519,13 @@ onMounted(() => {
 		headerHeight.value = entry.target.getBoundingClientRect().height
 	})
 	observeHeader(headerNavigation.value?.$el)
+	subscribe('photos:start-slideshow', startSlideshow)
 })
 
 onUnmounted(() => {
 	unsubscribe(configChangedEvent, handleUserConfigChange)
 	headerObserver?.disconnect()
+	unsubscribe('photos:start-slideshow', startSlideshow)
 })
 </script>
 
