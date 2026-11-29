@@ -24,6 +24,7 @@ OC.L10N.register(
     "General" : "Hollek",
     "Unselect all" : "Diziuzañ pep tra",
     "Loading folders…" : "O kargañ an teuliad...",
+    "No favorites yet" : "Pennroll ebet evit ar poent",
     "Details" : "Munudoù",
     "Confirm" : "Kadarnaat"
 },

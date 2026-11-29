@@ -115,6 +115,7 @@ OC.L10N.register(
     "No tags yet" : "Все още няма етикети",
     "Photos with tags will show up here" : " Снимки с етикети ще се покажат тук",
     "Popular tags" : "Популярни етикети",
+    "No favorites yet" : "Няма любими",
     "No photos or videos in here" : "Тук няма снимки или видеоклипове",
     "Default" : "По подразбиране",
     "Delete selection" : "Изтриите селекцията",
