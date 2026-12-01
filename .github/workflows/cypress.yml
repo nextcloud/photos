@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   init:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     outputs:
       nodeVersion: ${{ steps.versions.outputs.node-version }}
       npmVersion: ${{ steps.versions.outputs.package-manager-version }}
@@ -86,7 +86,7 @@ jobs:
           path: ./
 
   cypress:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     needs: init
 
     strategy:
@@ -156,7 +156,7 @@ jobs:
           path: nextcloud.log
 
   summary:
-    runs-on: ubuntu-latest-low
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
     needs: [init, cypress]
 
     if: always()
