@@ -14,6 +14,11 @@ return [
 			'verb' => 'PUT',
 		],
 		[
+			'name' => 'api#getPhotosByDate',
+			'url' => '/api/v1/photos-by-date',
+			'verb' => 'GET',
+		],
+		[
 			'name' => 'api#serviceWorker',
 			'url' => '/service-worker.js',
 			'verb' => 'GET',
