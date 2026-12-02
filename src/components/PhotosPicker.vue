@@ -81,8 +81,12 @@
 			:loading="loadingFiles"
 			:baseHeight="100"
 			:sectionHeaderHeight="50"
+			:selectable="true"
+			:selectionActive="selectedFileIds.length > 0"
 			@needContent="getFiles"
 			@currentSection="(month) => currentMonth = month"
+			@selectRectangle="onFileSelectRectangle"
+			@selectAll="selectAll"
 			@focusout="onFocusOut">
 			<template #default="{ file, isHeader }">
 				<h3
@@ -165,7 +169,6 @@ const filesStore = useFilesStore()
 const userConfigStore = useUserConfigStore()
 const { abortSignal } = useAbortController()
 const { fetchFiles, fetchedFileIds, loadingFiles } = useFetchFiles()
-const { selection, selectedFileIds, onFileSelectToggle, resetSelection } = useFilesSelection()
 
 const fileList = useTemplateRef<InstanceType<typeof FilesListViewer>>('fileList')
 // Month section at the top of the list, or the one picked in the navigation
@@ -177,6 +180,8 @@ const files = computed(() => filesStore.files)
 const photosLocationFolder = computed(() => userConfigStore.photosLocationFolder)
 
 const { fileIdsByMonth, monthsList } = useFilesByMonth(fetchedFileIds, files)
+
+const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, resetSelection } = useFilesSelection(() => monthsList.value.flatMap((month) => fileIdsByMonth.value[month]))
 
 // The month highlighted in the navigation: the newest one while the list has
 // not reported a month.

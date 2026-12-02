@@ -69,8 +69,6 @@ defineSlots<{
 	loader(): unknown
 }>()
 
-defineExpose({ scrollToSection })
-
 const container = useTemplateRef<HTMLDivElement>('container')
 const rowsContainer = useTemplateRef<HTMLDivElement>('rowsContainer')
 
@@ -231,6 +229,8 @@ const scrollContainer = computed<HTMLElement | Window>(() => {
 		return container.value as HTMLElement
 	}
 })
+
+defineExpose({ scrollContainer, scrollToSection })
 
 watch(isNearBottom, (value) => {
 	logger.debug('[VirtualScrolling] isNearBottom changed', { value })

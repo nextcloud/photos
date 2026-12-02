@@ -111,6 +111,19 @@
 
 					<NcButton
 						v-if="selectedFileIds.length > 0"
+						:aria-label="t('photos', 'Select all')"
+						data-cy-header-action="select-all"
+						@click="selectAll">
+						<template #icon>
+							<SelectAll />
+						</template>
+						<template v-if="!isMobile" #default>
+							{{ t('photos', 'Select all') }}
+						</template>
+					</NcButton>
+
+					<NcButton
+						v-if="selectedFileIds.length > 0"
 						:aria-label="t('photos', 'Unselect all')"
 						data-cy-header-action="unselect-all"
 						@click="resetSelection">
@@ -183,8 +196,12 @@
 			:topInset="headerHeight"
 			:emptyMessage="emptyState.name"
 			:emptyDescription="emptyState.description"
+			:selectable="true"
+			:selectionActive="selectedFileIds.length > 0"
 			@needContent="getContent"
-			@currentSection="(month) => currentMonth = month">
+			@currentSection="(month) => currentMonth = month"
+			@selectRectangle="onFileSelectRectangle"
+			@selectAll="selectAll">
 			<template v-if="onlyFavorites" #emptyIcon>
 				<StarOutline />
 			</template>
@@ -262,6 +279,7 @@ import FolderAlertOutline from 'vue-material-design-icons/FolderAlertOutline.vue
 import Play from 'vue-material-design-icons/Play.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import PlusBoxMultipleOutline from 'vue-material-design-icons/PlusBoxMultipleOutline.vue'
+import SelectAll from 'vue-material-design-icons/SelectAll.vue'
 import Star from 'vue-material-design-icons/Star.vue'
 import StarOutline from 'vue-material-design-icons/StarOutline.vue'
 import DeleteOutline from 'vue-material-design-icons/TrashCanOutline.vue'
@@ -322,7 +340,6 @@ const { selectedFilters, filtersQuery } = storeToRefs(filtersStore)
 
 const { gridDensity, tileBaseHeight, setGridDensity } = useGridDensity()
 const { fetchFiles, resetFetchFilesState, fetchedFileIds, loadingFiles, errorFetchingFiles } = useFetchFiles()
-const { selection, selectedFileIds, onUncheckFiles, resetSelection } = useFilesSelection()
 
 const newAlbumButton = useTemplateRef<InstanceType<typeof NcButton>>('newAlbumButton')
 const fileList = useTemplateRef<InstanceType<typeof FilesListViewer>>('fileList')
@@ -343,6 +360,15 @@ const files = computed(() => filesStore.files)
 // Photos taken in one go are shown as a single tile of the timeline, and are
 // reachable from the viewer it opens.
 const { fileIdsByMonthUngrouped, burstStacks, fileIdsByMonth, monthsList } = useFilesByMonth(fetchedFileIds, files, true)
+
+// Selecting the tile of a run selects every photo of it: the photos folded
+// into it have no tile of their own to be picked from, and favoriting,
+// downloading or deleting a part of a burst would silently leave the rest
+// behind.
+const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(
+	() => monthsList.value.flatMap((month) => fileIdsByMonth.value[month]),
+	(fileId) => burstStacks.value[fileId]?.memberIds ?? [fileId],
+)
 
 const shouldFavoriteSelection = computed<boolean>(() => {
 	// Favorite all selection if at least one file is not in the favorites.
@@ -414,17 +440,6 @@ function observeHeader(element: HTMLElement | undefined) {
 }
 
 watch(() => headerNavigation.value?.$el as HTMLElement | undefined, observeHeader)
-
-// Selecting the tile of a run selects every photo of it: the photos folded
-// into it have no tile of their own to be picked from, and favoriting,
-// downloading or deleting a part of a burst would silently leave the rest
-// behind.
-function onFileSelectToggle({ id, value }: { id: number, value: boolean }): void {
-	const fileIds = burstStacks.value[id]?.memberIds ?? [String(id)]
-	for (const fileId of fileIds) {
-		selection.value[fileId] = value
-	}
-}
 
 // How many photos the tile of a photo stands for, one being itself.
 function burstCount(fileId: string): number {
