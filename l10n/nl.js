@@ -62,6 +62,7 @@ OC.L10N.register(
     "Open the \"{name}\" folder" : "Open de \"{name}\" map",
     "Go back" : "Ga terug",
     "Failed to delete {fileName}" : "Verwijderen van {fileName} mislukt",
+    "Actions for {name}" : "Acties voor {name}",
     "Edit metadata" : "Bewerk metadata",
     "Remove from favorites" : "Verwijder uit favorieten",
     "Add to favorites" : "Toevoegen aan favorieten",
