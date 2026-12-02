@@ -78,6 +78,14 @@
 					<template v-if="selectedFileIds.length">
 						<NcActionButton
 							:closeAfterClick="true"
+							@click="selectAll">
+							<template #icon>
+								<SelectAll />
+							</template>
+							{{ t('photos', 'Select all') }}
+						</NcActionButton>
+						<NcActionButton
+							:closeAfterClick="true"
 							:aria-label="t('photos', 'Download selected files')"
 							@click="downloadSelection">
 							<template #icon>
@@ -143,7 +151,11 @@
 			:containerElement="appContent"
 			:fileIds="faceFileIds"
 			:emptyMessage="otherFaceName !== undefined ? t('photos', 'No photos of {first} and {second} together', { first: faceName, second: otherFaceName }) : ''"
-			:loading="loadingFiles || loadingFaces">
+			:loading="loadingFiles || loadingFaces"
+			:selectable="true"
+			:selectionActive="selectedFileIds.length > 0"
+			@selectRectangle="onFileSelectRectangle"
+			@selectAll="selectAll">
 			<template #default="{ file }">
 				<FileComponent
 					:file="files[file.id]"
@@ -238,6 +250,7 @@ import ArrowLeft from 'vue-material-design-icons/ArrowLeft.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import Merge from 'vue-material-design-icons/Merge.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
+import SelectAll from 'vue-material-design-icons/SelectAll.vue'
 import SendOutline from 'vue-material-design-icons/SendOutline.vue'
 import Star from 'vue-material-design-icons/Star.vue'
 import StarOutline from 'vue-material-design-icons/StarOutline.vue'
@@ -265,7 +278,6 @@ const router = useRouter()
 const facesStore = useFacesStore()
 const filesStore = useFilesStore()
 const { fetchFaceContent, loadingFaces, loadingFiles, errorFetchingFaces, errorFetchingFiles } = useFetchFaces()
-const { selection, selectedFileIds, onFileSelectToggle, onUncheckFiles, resetSelection } = useFilesSelection()
 
 const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
 
@@ -284,6 +296,8 @@ const otherFace = computed<Collection | undefined>(() => props.otherFaceName ===
 const faceFileIds = computed<string[]>(() => props.otherFaceName === undefined
 	? facesFiles.value[props.faceName] || []
 	: facesStore.getFileIdsTogether(props.faceName, props.otherFaceName))
+
+const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(() => faceFileIds.value.filter((fileId) => files.value[fileId] !== undefined))
 
 // Favorite all selection if at least one file is not on the favorites.
 const shouldFavoriteSelection = computed<boolean>(() => selectedFileIds.value.some((fileId) => filesStore.files[fileId].attributes.favorite === 0))
