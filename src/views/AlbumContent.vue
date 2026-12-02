@@ -6,6 +6,7 @@
 	<div class="album-container">
 		<AlbumHero
 			v-if="album !== undefined"
+			v-model:inView="heroInView"
 			:coverFileId="coverFileId"
 			:blurhash="coverBlurhash"
 			:title="albumName"
@@ -26,6 +27,7 @@
 					:params="{ albumName }"
 					:path="'/' + albumName"
 					:title="albumName"
+					:titleHidden="heroInView"
 					@refresh="fetchAlbumContent">
 					<template #subtitle>
 						<div
@@ -44,16 +46,20 @@
 							<template #icon>
 								<Close />
 							</template>
-							{{ t('photos', 'Unselect all') }}
+							<template v-if="!isMobile" #default>
+								{{ t('photos', 'Unselect all') }}
+							</template>
 						</NcButton>
 					</template>
 
 					<template v-if="album !== undefined" #right>
-						<NcButton @click="showAddPhotosModal = true">
+						<NcButton :aria-label="t('photos', 'Add photos to this album')" @click="showAddPhotosModal = true">
 							<template #icon>
 								<Plus :size="20" />
 							</template>
-							{{ t('photos', 'Add photos to this album') }}
+							<template v-if="!isMobile" #default>
+								{{ t('photos', 'Add photos to this album') }}
+							</template>
 						</NcButton>
 
 						<NcButton
@@ -142,7 +148,7 @@
 				<NcEmptyContent
 					v-if="album !== undefined && album.attributes.nbItems === 0 && !(loadingCollectionFiles || loadingCollection)"
 
-					:name="t('photos', 'This album does not have any photos or videos yet!')"
+					:name="t('photos', 'No photos or videos in this album yet')"
 					class="album__empty">
 					<template #icon>
 						<ImagePlusOutline />
@@ -212,6 +218,7 @@ import type { Collaborator } from '../store/albums.ts'
 import type { PhotoFile } from '../store/files.ts'
 
 import { n, t } from '@nextcloud/l10n'
+import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
@@ -254,6 +261,7 @@ const props = withDefaults(defineProps<{
 })
 
 const router = useRouter()
+const isMobile = useIsMobile()
 const albumsStore = useAlbumsStore()
 const collectionsStore = useCollectionsStore()
 const filesStore = useFilesStore()
@@ -293,6 +301,10 @@ const coverPhoto = computed(() => pickAlbumCover(albumPhotos.value, album.value?
 const coverFileId = computed(() => coverPhoto.value?.fileid ?? album.value?.attributes['last-photo'] ?? -1)
 
 const coverBlurhash = computed(() => coverPhoto.value?.attributes['metadata-blurhash'])
+
+// The hero carries the name and the location of the album as long as it is
+// on screen, the header takes over once it is scrolled away.
+const heroInView = ref(false)
 
 // Line shown under the album name in the hero, both parts of it are
 // optional so that it degrades to an empty string.

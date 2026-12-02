@@ -38,7 +38,7 @@
 				<NcActions
 					v-if="selectedFileIds.length === 0"
 					:aria-label="t('photos', 'Change tile density')"
-					:menuName="t('photos', 'Density')"
+					:menuName="isMobile ? undefined : t('photos', 'Density')"
 					data-cy-header-action="density">
 					<template #icon>
 						<ViewGridOutline :size="20" />
@@ -177,9 +177,13 @@
 			:sections="monthsList"
 			:loading="loadingFiles"
 			:baseHeight="tileBaseHeight"
-			:emptyMessage="t('photos', 'No photos or videos in here')"
+			:emptyMessage="emptyState.name"
+			:emptyDescription="emptyState.description"
 			:scrollToSection="scrubberTarget"
 			@needContent="getContent">
+			<template v-if="onlyFavorites" #emptyIcon>
+				<StarOutline />
+			</template>
 			<template #default="{ file, isHeader }">
 				<h2
 					v-if="isHeader"
@@ -292,6 +296,21 @@ const props = withDefaults(defineProps<{
 const router = useRouter()
 const isMobile = useIsMobile()
 
+/** What is shown when the view has no photo or video. */
+const emptyState = computed<{ name: string, description: string }>(() => {
+	if (props.onlyFavorites) {
+		return {
+			name: t('photos', 'No favorites yet'),
+			description: t('photos', 'Photos and videos you mark as favorite show up here'),
+		}
+	}
+
+	return {
+		name: t('photos', 'No photos or videos in here'),
+		description: t('photos', 'Photos and videos of your media folders show up here'),
+	}
+})
+
 const collectionsStore = useCollectionsStore()
 const filesStore = useFilesStore()
 const filtersStore = useFilterStore()
@@ -334,7 +353,7 @@ const monthCounts = computed<Record<string, number>>(() => {
 })
 
 const createAlbumButtonLabel = computed(() => {
-	if (Object.keys(selectedFilters.value).length > 0) {
+	if (Object.values(selectedFilters.value).some((values) => values.length > 0)) {
 		return t('photos', 'Create new album from filters')
 	} else {
 		return t('photos', 'Create new album')
@@ -397,11 +416,12 @@ function openViewer(fileId: number) {
 			.map((id) => files.value[id])
 			.filter((file) => file !== undefined),
 		files.value[fileId],
+		{ enableSidebar: true },
 	)
 }
 
 function startSlideshow() {
-	getViewer().open(timelinePhotos.value, timelinePhotos.value[0], { startSlideshow: true })
+	getViewer().open(timelinePhotos.value, timelinePhotos.value[0], { enableSidebar: true, startSlideshow: true })
 }
 
 async function addSelectionToAlbum(album: Album) {
@@ -481,6 +501,7 @@ onUnmounted(() => {
 	&__header {
 		&__left {
 			display: flex;
+			flex-wrap: wrap;
 			gap: 4px;
 		}
 	}

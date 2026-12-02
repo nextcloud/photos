@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { getSidebar } from '@nextcloud/files'
 import { registerDavProperty } from '@nextcloud/files/dav'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
@@ -16,12 +17,18 @@ registerDavProperty('nc:metadata-photos-original_date_time')
 // Needed by the map view to place the photos, the timeline does not return the
 // property unless it is registered.
 registerDavProperty('nc:metadata-photos-gps')
+// Needed by the memories view to name the trips after their places.
+registerDavProperty('nc:metadata-photos-place')
 
 const app = createApp(PhotosApp)
 // several apps can share a page, and useId has to stay unique across them
 app.config.idPrefix = 'photos'
 app.use(createPinia())
 app.use(router)
-app.mount('#content')
+const content = app.mount('#content').$el
+if (!(content instanceof HTMLElement)) {
+	throw new Error('Could not mount the Files sidebar because the Photos content element is missing')
+}
+getSidebar().mount(content)
 
 export default app
