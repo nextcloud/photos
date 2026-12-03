@@ -85,9 +85,9 @@ const loading = ref(true)
 const creating = ref(false)
 
 const tags = ref<PhotoTag[]>([])
-const assignedTagIds = ref<number[]>([])
+const assignedTagIds = ref<string[]>([])
 /** Tags of a request that is still on its way, which cannot be toggled again. */
-const busyTagIds = ref<number[]>([])
+const busyTagIds = ref<string[]>([])
 const newTagName = ref('')
 
 onMounted(load)
@@ -189,7 +189,7 @@ async function create(): Promise<void> {
  * @param tagId - Id of the tag to mark
  * @param assigned - Whether the tag is on the photo
  */
-function setAssigned(tagId: number, assigned: boolean): void {
+function setAssigned(tagId: string, assigned: boolean): void {
 	assignedTagIds.value = assigned
 		? [...assignedTagIds.value, tagId]
 		: assignedTagIds.value.filter((id) => id !== tagId)
