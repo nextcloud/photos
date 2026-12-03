@@ -15,6 +15,10 @@
  * ever needs the richer shape (colours, last-used ordering, etag
  * conflict handling), the systemtags app's `services/api.ts` is the
  * canonical source to port from.
+ *
+ * Tag ids are snowflake integers on current server (64-bit). They must
+ * stay strings end-to-end — coercing them with `Number` / `parseInt`
+ * rounds past `Number.MAX_SAFE_INTEGER` and assignment then 412s.
  */
 
 import type { FileStat, ResponseDataDetailed, WebDAVClientError } from 'webdav'
@@ -22,7 +26,7 @@ import type { FileStat, ResponseDataDetailed, WebDAVClientError } from 'webdav'
 import { davClient } from './DavClient.ts'
 
 export interface PhotoTag {
-	id: number
+	id: string
 	displayName: string
 	userVisible: boolean
 	userAssignable: boolean
@@ -48,12 +52,44 @@ interface RawTagProps {
 	'can-assign'?: boolean | string
 }
 
-function parseTagProps(props: RawTagProps): PhotoTag | null {
-	if (props.id === undefined || props['display-name'] === undefined) {
+/**
+ * Prefer the DAV path segment: XML/`oc:id` may already be a JS number and
+ * therefore rounded. Basename / trailing path digits keep the full snowflake.
+ *
+ * @param stat - Directory entry for the tag
+ * @param props - Raw DAV props of that entry
+ */
+function tagIdFromStat(stat: FileStat, props: RawTagProps): string | null {
+	const fromBasename = (stat.basename ?? '').match(/^\d+$/)?.[0]
+	if (fromBasename !== undefined) {
+		return fromBasename
+	}
+
+	const fromFilename = (stat.filename ?? '').match(/\/(\d+)\/?$/)?.[1]
+	if (fromFilename !== undefined) {
+		return fromFilename
+	}
+
+	if (typeof props.id === 'string' && /^\d+$/.test(props.id)) {
+		return props.id
+	}
+
+	// Pre-snowflake autoincrement ids still fit in a safe integer.
+	if (typeof props.id === 'number' && Number.isSafeInteger(props.id)) {
+		return String(props.id)
+	}
+
+	return null
+}
+
+function parseTag(stat: FileStat): PhotoTag | null {
+	const props = (stat.props ?? {}) as RawTagProps
+	const id = tagIdFromStat(stat, props)
+	if (id === null || props['display-name'] === undefined) {
 		return null
 	}
 	return {
-		id: typeof props.id === 'number' ? props.id : Number.parseInt(String(props.id)),
+		id,
 		displayName: String(props['display-name']),
 		userVisible: parseBool(props['user-visible']),
 		userAssignable: parseBool(props['user-assignable']),
@@ -82,7 +118,7 @@ export async function fetchAllTags(): Promise<PhotoTag[]> {
 	}) as ResponseDataDetailed<Required<FileStat>[]>
 
 	return data
-		.map((stat) => parseTagProps(stat.props as RawTagProps))
+		.map((stat) => parseTag(stat))
 		.filter((tag): tag is PhotoTag => tag !== null && tag.userVisible && tag.userAssignable)
 }
 
@@ -99,7 +135,7 @@ export async function fetchTagsForFile(fileId: number): Promise<PhotoTag[]> {
 	}) as ResponseDataDetailed<Required<FileStat>[]>
 
 	return data
-		.map((stat) => parseTagProps(stat.props as RawTagProps))
+		.map((stat) => parseTag(stat))
 		.filter((tag): tag is PhotoTag => tag !== null)
 }
 
@@ -170,7 +206,7 @@ export function isTagNameTaken(error: unknown): boolean {
  *
  * @param displayName
  */
-export async function createTag(displayName: string): Promise<number> {
+export async function createTag(displayName: string): Promise<string> {
 	const response = await davClient.customRequest('/systemtags', {
 		method: 'POST',
 		// An object body, see `assignTagToFile`.
@@ -186,5 +222,5 @@ export async function createTag(displayName: string): Promise<number> {
 	if (match === null) {
 		throw new Error('Tag created but Content-Location was missing or malformed')
 	}
-	return Number.parseInt(match[1])
+	return match[1]
 }
