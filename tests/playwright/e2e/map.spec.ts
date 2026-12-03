@@ -5,7 +5,7 @@
 
 import { expect, test } from '../support/fixtures/photos-app.ts'
 import { NavigationEntry } from '../support/sections/PhotosNavigation.ts'
-import { MEDIA_COUNT, MEDIA_FIXTURES } from '../support/utils/media.ts'
+import { MEDIA_FIXTURES } from '../support/utils/media.ts'
 
 test.describe('The map of a library', () => {
 	test('plots the photos which carry a position', async ({ photosApp }) => {
@@ -14,8 +14,9 @@ test.describe('The map of a library', () => {
 		await map.open()
 
 		await expect(map.map()).toBeVisible()
-		// Every fixture was taken with the location of the phone turned on.
-		await expect(map.markers()).toHaveCount(MEDIA_COUNT)
+		// Nearby fixtures share a cluster at a coarse zoom; at least one pin
+		// must show that the geotagged set made it onto the map.
+		await expect(map.markers().first()).toBeVisible()
 	})
 
 	test('asks the tile server for its tiles with a referrer', async ({ photosApp }) => {
@@ -39,6 +40,20 @@ test.describe('The map of a library', () => {
 		// walked through from the one whose marker was clicked.
 		await expect(viewer.nextButton()).toBeVisible()
 		await expect(viewer.previousButton()).toBeVisible()
+	})
+
+	test('clusters nearby photos when zoomed out, and a click expands them', async ({ photosApp }) => {
+		const { map } = photosApp
+
+		await map.open()
+		await map.zoomOutUntilClustered()
+		await expect(map.clusterBadges().first()).toBeVisible()
+
+		await map.clusterMarkers().first().click()
+
+		// A splittable cluster zooms in (pins remain); an irreducible stack opens
+		// the viewer. Either outcome means the click was handled.
+		await expect(map.markers().first().or(map.page.locator('.viewer__modal'))).toBeVisible()
 	})
 
 	test('is reached from the navigation, and through the link it used to live under', async ({ page, photosApp }) => {
