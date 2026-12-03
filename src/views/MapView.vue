@@ -11,7 +11,7 @@
 			path="/"
 			:title="rootTitle"
 			:rootTitle="rootTitle"
-			@refresh="loadPhotos">
+			@refresh="refresh">
 			<NcButton
 				v-if="isMapsInstalled"
 				:href="mapsAppUrl"
@@ -57,8 +57,8 @@
 <script lang="ts" setup>
 import type { Marker as MapMarker } from 'maplibre-gl'
 import type { PhotoFile } from '../store/files.ts'
-import type { LatLng } from '../utils/maplibre.ts'
 import type { MapCluster } from '../utils/mapClusters.ts'
+import type { LatLng } from '../utils/maplibre.ts'
 import type { PhotosMapMarkerHandle } from '../utils/mapMarkers.ts'
 
 import { n, t } from '@nextcloud/l10n'
@@ -75,15 +75,21 @@ import { useLoadedPhotos } from '../composables/useLoadedPhotos.ts'
 import { usePhotosMap } from '../composables/usePhotosMap.ts'
 import { isMapsInstalled } from '../services/IsMapsInstalled.ts'
 import { getPreviewUrl } from '../utils/fileUtils.ts'
-import { toLngLat } from '../utils/maplibre.ts'
 import { clusterMarkers } from '../utils/mapClusters.ts'
+import { toLngLat } from '../utils/maplibre.ts'
 
 defineProps<{
 	rootTitle: string
 }>()
 
-/** Number of photos used to compute the initial center of the map. */
-const CENTER_SAMPLE_SIZE = 200
+/** Padding around the library when framing it on first load. */
+const INITIAL_FIT_PADDING = 48
+
+/**
+ * Cap for the initial fit so a single photo / tight stack does not open at
+ * street level — the user can still zoom further by hand.
+ */
+const INITIAL_FIT_MAX_ZOOM = 12
 
 /** Size of a marker in pixels. */
 const MARKER_SIZE = 48
@@ -93,9 +99,6 @@ const CLUSTER_RADIUS = 56
 
 /** Size of the thumbnails, the one the timeline loads first so it is usually cached. */
 const THUMBNAIL_SIZE = 64
-
-/** Zoom level from which clusters are no longer split by fitting the map to them. */
-const MAX_CLUSTER_ZOOM = 18
 
 const mapsAppUrl = generateUrl('/apps/maps')
 
@@ -113,7 +116,7 @@ const zoom = ref(2)
 const mapZoom = ref(zoom.value)
 const mapEl = useTemplateRef<HTMLDivElement>('mapEl')
 const markersByCluster = new Map<string, PhotosMapMarkerHandle>()
-let hasCentered = false
+const hasFittedToPhotos = ref(false)
 
 const { map, error: mapError } = usePhotosMap({
 	container: mapEl,
@@ -121,26 +124,12 @@ const { map, error: mapError } = usePhotosMap({
 	getZoom: () => zoom.value,
 })
 
-const clusters = computed<MapCluster<PhotoFile>[]>(() =>
-	clusterMarkers(geotaggedPhotos.value, getCoordinates, mapZoom.value, CLUSTER_RADIUS))
+const clusters = computed<MapCluster<PhotoFile>[]>(() => clusterMarkers(geotaggedPhotos.value, getCoordinates, mapZoom.value, CLUSTER_RADIUS))
 
 // The view is centered on the photos loaded first, and left alone afterwards so
 // that the map does not move under the user while more photos are coming in.
-watch(geotaggedPhotos, (newPhotos) => {
-	if (!hasCentered && newPhotos.length > 0) {
-		const sample = newPhotos.slice(0, CENTER_SAMPLE_SIZE).map((photo) => getCoordinates(photo))
-		center.value = [
-			sample.reduce((sum, [latitude]) => sum + latitude, 0) / sample.length,
-			sample.reduce((sum, [, longitude]) => sum + longitude, 0) / sample.length,
-		]
-		zoom.value = 4
-		hasCentered = true
-		map.value?.jumpTo({
-			center: toLngLat(center.value),
-			zoom: zoom.value,
-		})
-	}
-
+watch(geotaggedPhotos, () => {
+	fitMapToPhotos()
 	syncMarkers()
 }, { immediate: true })
 
@@ -155,6 +144,7 @@ watch(map, (currentMap) => {
 		syncMarkers()
 	})
 	mapZoom.value = currentMap.getZoom()
+	fitMapToPhotos()
 	syncMarkers()
 })
 
@@ -167,6 +157,40 @@ onMounted(() => {
 onBeforeUnmount(() => {
 	clearMarkers()
 })
+
+/**
+ * Reload the library and frame it again — refresh is an explicit "start over".
+ */
+async function refresh(): Promise<void> {
+	hasFittedToPhotos.value = false
+	await loadPhotos()
+	fitMapToPhotos()
+}
+
+/**
+ * Frame every geotagged photo once the map and the library are both ready.
+ * Runs only the first time so later batches do not move the map under the user.
+ */
+function fitMapToPhotos(): void {
+	const currentMap = map.value
+	if (hasFittedToPhotos.value || currentMap === undefined || geotaggedPhotos.value.length === 0) {
+		return
+	}
+
+	hasFittedToPhotos.value = true
+	const longitudes = geotaggedPhotos.value.map((photo) => getCoordinates(photo)[1])
+	const latitudes = geotaggedPhotos.value.map((photo) => getCoordinates(photo)[0])
+	currentMap.fitBounds(
+		[
+			[Math.min(...longitudes), Math.min(...latitudes)],
+			[Math.max(...longitudes), Math.max(...latitudes)],
+		],
+		{ padding: INITIAL_FIT_PADDING, maxZoom: INITIAL_FIT_MAX_ZOOM },
+	)
+	center.value = [currentMap.getCenter().lat, currentMap.getCenter().lng]
+	zoom.value = currentMap.getZoom()
+	mapZoom.value = currentMap.getZoom()
+}
 
 /**
  * @param photo - The photo to get the coordinates of
@@ -288,21 +312,31 @@ function clearMarkers(): void {
 }
 
 /**
+ * Whether the cluster's photos would still share one marker at the maximum zoom.
+ *
+ * @param cluster - The cluster that was clicked
+ */
+function isIrreducibleCluster(cluster: MapCluster<PhotoFile>): boolean {
+	const currentMap = map.value
+	return currentMap !== undefined
+		&& clusterMarkers(cluster.items, getCoordinates, currentMap.getMaxZoom(), CLUSTER_RADIUS).length === 1
+}
+
+/**
  * Open a single photo in the viewer. Zoom in on a cluster until its photos
  * are told apart, or open them in the viewer when zooming in would not split it.
  *
  * @param cluster - The cluster of the clicked marker
  */
 function onClusterClick(cluster: MapCluster<PhotoFile>): void {
-	const currentMap = map.value
 	const [photo] = cluster.items
-	if (cluster.items.length === 1) {
+	if (cluster.items.length === 1 || isIrreducibleCluster(cluster)) {
 		openPhoto(photo)
 		return
 	}
 
-	if (currentMap === undefined || currentMap.getZoom() >= MAX_CLUSTER_ZOOM) {
-		getViewer().open(cluster.items, photo)
+	const currentMap = map.value
+	if (currentMap === undefined) {
 		return
 	}
 
@@ -313,7 +347,7 @@ function onClusterClick(cluster: MapCluster<PhotoFile>): void {
 			[Math.min(...longitudes), Math.min(...latitudes)],
 			[Math.max(...longitudes), Math.max(...latitudes)],
 		],
-		{ padding: MARKER_SIZE * 2, maxZoom: MAX_CLUSTER_ZOOM },
+		{ padding: MARKER_SIZE, maxZoom: currentMap.getMaxZoom() },
 	)
 }
 </script>
@@ -353,6 +387,18 @@ function onClusterClick(cluster: MapCluster<PhotoFile>): void {
 		height: 100%;
 	}
 
+	:deep(.photos-map-marker) {
+		outline: none;
+
+		&:hover .photos-map-marker__thumbnail,
+		&:focus-visible .photos-map-marker__thumbnail {
+			transform: scale(1.12);
+			border-color: var(--color-primary-element);
+			box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-element) 35%, transparent),
+				0 4px 12px var(--color-box-shadow);
+		}
+	}
+
 	:deep(.photos-map-marker__thumbnail) {
 		display: block;
 		box-sizing: border-box;
@@ -361,14 +407,18 @@ function onClusterClick(cluster: MapCluster<PhotoFile>): void {
 		object-fit: cover;
 		color: transparent; // hides the alt text of a thumbnail that fails to load
 		border: 2px solid var(--color-main-background);
-		border-radius: var(--border-radius-large);
+		border-radius: 50%;
 		background-color: var(--color-background-dark);
 		box-shadow: 0 0 6px var(--color-box-shadow);
+		transition:
+			transform 0.15s ease,
+			border-color 0.15s ease,
+			box-shadow 0.15s ease;
 	}
 
 	:deep(.photos-map-marker__count) {
 		position: absolute;
-		top: -8px;
+		inset-block-start: -8px;
 		inset-inline-end: -8px;
 		box-sizing: border-box;
 		min-width: 22px;
