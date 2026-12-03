@@ -60,6 +60,7 @@
     "Open the \"{name}\" folder" : "Ireki \"{name}\" karpeta",
     "Go back" : "Atzera",
     "Failed to delete {fileName}" : "Huts egin du {fileName} ezabatzean",
+    "Actions for {name}" : "{name} kontuaren ekintzak",
     "Edit metadata" : "Editatu metadatuak",
     "Remove from favorites" : "Kendu gogokoetatik",
     "Add to favorites" : "Gehitu gogokoetara",
