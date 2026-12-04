@@ -13,7 +13,7 @@ f6872b1c1bc4b11e1c8e3387032e9ea9 block-unconventional-commits.yml
 df75785affe8b307069ba65b610bbc9f lint-stylelint.yml
 a698a8c82e39e9fd1e0ebb65c0d08cb9 node-test.yml
 03759c9dc0fa748cb927b9f9cadf2925 node.yml
-c9388deea36b4b96bbf5d1b599972299 npm-audit-fix.yml
+e8a4c36c0ff7e841e42446755de030c6 npm-audit-fix.yml
 222cada5dde7fafc9281b1b5316d8ffe phpunit-mysql.yml
 94102ad2dde380534e763d6d84f083a5 phpunit-oci.yml
 2370309298e391d67233bcd5cff2fa0c phpunit-pgsql.yml
@@ -22,8 +22,8 @@ c9388deea36b4b96bbf5d1b599972299 npm-audit-fix.yml
 58d55b805a7e91980b16749623677f69 psalm.yml
 88c38f5b804530a52706b3ef4f54b246 rector-apply.yml
 221cebeb13a95c8091aa717a63990be8 reuse.yml
-9cd7a228b701fc50652806ab1e62c68c sync-workflow-templates.yml
+b80caa55ba1b5c2e290781536246b098 sync-workflow-templates.yml
 abcb8206c3f6c5a9dc86cccf57846bfc update-nextcloud-ocp-approve-merge.yml
-99d849e388e8c4e79849d6cef6e9f5e7 update-nextcloud-ocp.yml
+3b926d34635c4641a7f4e0af584f5c4a update-nextcloud-ocp.yml
 8545e396530d512dcf70ff302f6a7694 update-stable-titles.yml
 c7225a100b4bb8efa370dddac31f5037 playwright.yml
