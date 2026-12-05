@@ -211,6 +211,8 @@ const scrollContainer = computed<HTMLElement | Window>(() => {
 	}
 })
 
+defineExpose({ scrollContainer })
+
 watch(isNearBottom, (value) => {
 	logger.debug('[VirtualScrolling] isNearBottom changed', { value })
 	if (value) {
