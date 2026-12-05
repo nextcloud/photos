@@ -10,6 +10,7 @@ namespace OCA\Photos\Controller;
 
 use JsonException;
 use OCA\Photos\AppInfo\Application;
+use OCA\Photos\Service\PhotosByDateService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
@@ -24,8 +25,33 @@ class ApiController extends Controller {
 		IRequest $request,
 		private readonly IUserConfig $userConfig,
 		private readonly IUserSession $userSession,
+		private readonly PhotosByDateService $photosByDateService,
 	) {
 		parent::__construct(Application::APP_ID, $request);
+	}
+
+	/**
+	 * @NoAdminRequired
+	 *
+	 * Photos taken in a time range, for example to show them in the Calendar app
+	 *
+	 * @param int $start Unix timestamp, included
+	 * @param int $end Unix timestamp, excluded
+	 *
+	 * @return JSONResponse the photos sorted by the date they were taken
+	 */
+	public function getPhotosByDate(int $start, int $end): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (is_null($user)) {
+			return new JSONResponse([], Http::STATUS_PRECONDITION_FAILED);
+		}
+
+		// Up to a bit more than a year, for the year view of the Calendar app
+		if ($end <= $start || $end - $start > 400 * 24 * 60 * 60) {
+			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
+		}
+
+		return new JSONResponse($this->photosByDateService->getPhotosTakenBetween($user, $start, $end));
 	}
 
 	/**
