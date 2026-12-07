@@ -33,51 +33,45 @@
 			</template>
 		</NcEmptyContent>
 
-		<LMap
+		<div
 			v-else
-			:useGlobalLeaflet="true"
-			class="photos-map__map"
-			:zoom="zoom"
-			:center="center"
-			:options="{ attributionControl: false }"
-			@ready="addOpenFreeMapLayer">
-			<LControlAttribution position="bottomright" :prefix="attribution" />
+			class="photos-map__map-shell">
 			<!--
 				One marker per photo: libraries with more than a few thousand
 				geotagged photos would need clustering to stay responsive.
 			-->
-			<LMarker
-				v-for="photo in geotaggedPhotos"
-				:key="photo.fileid"
-				:latLng="getCoordinates(photo)"
-				:options="{ title: photo.basename }"
-				@click="openPhoto(photo)" />
-		</LMap>
+			<div
+				ref="mapEl"
+				class="photos-map__map" />
+			<p
+				v-if="mapError !== null"
+				class="photos-map__error"
+				role="alert">
+				{{ t('photos', 'Could not load the map. Check your connection.') }}
+			</p>
+		</div>
 	</div>
 </template>
 
 <script lang="ts" setup>
 import type { PhotoFile } from '../store/files.ts'
+import type { LatLng } from '../utils/maplibre.ts'
+import type { PhotosMapMarkerHandle } from '../utils/mapMarkers.ts'
 
 import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { getViewer } from '@nextcloud/viewer'
-import {
-	LControlAttribution,
-	LMap,
-	LMarker,
-} from '@vue-leaflet/vue-leaflet'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import MapIcon from 'vue-material-design-icons/Map.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
 import { useLoadedPhotos } from '../composables/useLoadedPhotos.ts'
+import { usePhotosMap } from '../composables/usePhotosMap.ts'
 import { isMapsInstalled } from '../services/IsMapsInstalled.ts'
-import { addOpenFreeMapLayer, OPENFREEMAP_ATTRIBUTION } from '../utils/openFreeMap.ts'
-
-import 'leaflet/dist/leaflet.css'
+import { toLngLat } from '../utils/maplibre.ts'
+import { createPhotoMapMarker } from '../utils/mapMarkers.ts'
 
 defineProps<{
 	rootTitle: string
@@ -86,7 +80,6 @@ defineProps<{
 /** Number of photos used to compute the initial center of the map. */
 const CENTER_SAMPLE_SIZE = 200
 
-const attribution = OPENFREEMAP_ATTRIBUTION
 const mapsAppUrl = generateUrl('/apps/maps')
 
 const { photos, loading, loadPhotos } = useLoadedPhotos()
@@ -98,23 +91,45 @@ const geotaggedPhotos = computed<PhotoFile[]>(() => photos.value.filter((photo) 
 		&& !(latitude === 0 && longitude === 0)
 }))
 
-const center = ref<[number, number]>([20, 0])
+const center = ref<LatLng>([20, 0])
 const zoom = ref(2)
+const mapEl = useTemplateRef<HTMLDivElement>('mapEl')
+const markersByFileId = new Map<number, PhotosMapMarkerHandle>()
+let hasCentered = false
+
+const { map, error: mapError } = usePhotosMap({
+	container: mapEl,
+	getCenter: () => center.value,
+	getZoom: () => zoom.value,
+})
 
 // The view is centered on the photos loaded first, and left alone afterwards so
 // that the map does not move under the user while more photos are coming in.
-watch(geotaggedPhotos, (newPhotos, previousPhotos) => {
-	if (newPhotos.length === 0 || (previousPhotos?.length ?? 0) > 0) {
-		return
+watch(geotaggedPhotos, (newPhotos) => {
+	if (!hasCentered && newPhotos.length > 0) {
+		const sample = newPhotos.slice(0, CENTER_SAMPLE_SIZE).map((photo) => getCoordinates(photo))
+		center.value = [
+			sample.reduce((sum, [latitude]) => sum + latitude, 0) / sample.length,
+			sample.reduce((sum, [, longitude]) => sum + longitude, 0) / sample.length,
+		]
+		zoom.value = 4
+		hasCentered = true
+		map.value?.jumpTo({
+			center: toLngLat(center.value),
+			zoom: zoom.value,
+		})
 	}
 
-	const sample = newPhotos.slice(0, CENTER_SAMPLE_SIZE).map((photo) => getCoordinates(photo))
-	center.value = [
-		sample.reduce((sum, [latitude]) => sum + latitude, 0) / sample.length,
-		sample.reduce((sum, [, longitude]) => sum + longitude, 0) / sample.length,
-	]
-	zoom.value = 4
-}, { immediate: true })
+	syncMarkers(newPhotos)
+})
+
+watch(map, (currentMap) => {
+	if (currentMap === undefined) {
+		clearMarkers()
+		return
+	}
+	syncMarkers(geotaggedPhotos.value)
+})
 
 onMounted(() => {
 	if (photos.value.length === 0) {
@@ -122,11 +137,15 @@ onMounted(() => {
 	}
 })
 
+onBeforeUnmount(() => {
+	clearMarkers()
+})
+
 /**
  * @param photo - The photo to get the coordinates of
  * @return The latitude and longitude, `NaN` if the photo has no GPS metadata
  */
-function getCoordinates(photo: PhotoFile): [number, number] {
+function getCoordinates(photo: PhotoFile): LatLng {
 	const gps = photo.attributes['metadata-photos-gps']
 	return [Number(gps?.latitude), Number(gps?.longitude)]
 }
@@ -137,10 +156,53 @@ function getCoordinates(photo: PhotoFile): [number, number] {
 function openPhoto(photo: PhotoFile): void {
 	getViewer().open(geotaggedPhotos.value, photo)
 }
-</script>
 
-<script lang="ts">
-import '../utils/leaflet-icons.ts'
+/**
+ * Keep one MapLibre marker per geotagged photo currently shown on the map.
+ *
+ * @param photosToShow - Geotagged photos to plot
+ */
+function syncMarkers(photosToShow: PhotoFile[]): void {
+	const currentMap = map.value
+	if (currentMap === undefined) {
+		return
+	}
+
+	const seen = new Set<number>()
+	for (const photo of photosToShow) {
+		seen.add(photo.fileid)
+		if (markersByFileId.has(photo.fileid)) {
+			continue
+		}
+
+		markersByFileId.set(
+			photo.fileid,
+			createPhotoMapMarker(
+				currentMap,
+				getCoordinates(photo),
+				photo.basename,
+				() => openPhoto(photo),
+			),
+		)
+	}
+
+	for (const [fileId, handle] of markersByFileId) {
+		if (!seen.has(fileId)) {
+			handle.destroy()
+			markersByFileId.delete(fileId)
+		}
+	}
+}
+
+/**
+ * Remove every photo marker from the map.
+ */
+function clearMarkers(): void {
+	for (const handle of markersByFileId.values()) {
+		handle.destroy()
+	}
+	markersByFileId.clear()
+}
 </script>
 
 <style lang="scss" scoped>
@@ -150,9 +212,28 @@ import '../utils/leaflet-icons.ts'
 	height: 100%;
 
 	&__empty-content,
-	&__map {
+	&__map-shell {
 		flex: 1;
 		min-height: 0;
+		position: relative;
+	}
+
+	&__map {
+		width: 100%;
+		height: 100%;
+	}
+
+	&__error {
+		position: absolute;
+		inset-inline: var(--gap-2, 8px);
+		bottom: var(--gap-2, 8px);
+		z-index: 2;
+		margin: 0;
+		padding: 8px 12px;
+		border-radius: var(--border-radius-large);
+		background-color: var(--color-main-background);
+		color: var(--color-main-text);
+		box-shadow: 0 1px 4px var(--color-box-shadow);
 	}
 }
 
@@ -168,5 +249,11 @@ import '../utils/leaflet-icons.ts'
 		max-width: none !important;
 		max-height: none !important;
 	}
+}
+</style>
+
+<style lang="scss">
+.photos-map-marker {
+	cursor: pointer;
 }
 </style>

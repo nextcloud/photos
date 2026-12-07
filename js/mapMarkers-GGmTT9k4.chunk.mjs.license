@@ -1,0 +1,12 @@
+SPDX-License-Identifier: AGPL-3.0-or-later
+SPDX-License-Identifier: BSD-3-Clause
+SPDX-FileCopyrightText: Nextcloud GmbH and Nextcloud contributors
+SPDX-FileCopyrightText: maplibre-gl developers
+
+This file is generated from multiple sources. Included packages:
+- maplibre-gl
+	- version: 6.21.0
+	- license: BSD-3-Clause
+- photos
+	- version: 9.0.0-dev.0
+	- license: AGPL-3.0-or-later
