@@ -81,7 +81,7 @@ OC.L10N.register(
     "Share" : "Teilen",
     "Delete" : "Löschen",
     "Delete photo" : "Foto löschen",
-    "Are you sure you want to move \"{name}\" to the trash?" : "Soll \"{name}\" wirklich in den Papierkorb verschoben werden?",
+    "Are you sure you want to move \"{name}\" to the trash?" : "Soll \"{name}\" in den Papierkorb verschoben werden?",
     "Cancel" : "Abbrechen",
     "Move to trash" : "In den Papierkorb verschieben",
     "Photo metadata" : "Foto-Metadaten",
