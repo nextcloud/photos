@@ -40,13 +40,15 @@
 									v-if="showPlaceholders"
 									class="files-list-viewer__placeholder"
 									:style="{ 'flex-basis': '100%', height: `${sectionHeaderHeight}px` }" />
-								<!-- Real file. -->
-								<slot
+								<!-- Wrapper carries height/sticky; slot attrs do not reach the header. -->
+								<div
 									v-else
-									:file="{ id: section.id }"
-									:isHeader="true"
 									class="files-list-viewer__section-header"
-									:style="{ 'flex-basis': '100%', height: `${sectionHeaderHeight}px` }" />
+									:style="{ 'flex-basis': '100%', height: `${sectionHeaderHeight}px` }">
+									<slot
+										:file="{ id: section.id }"
+										:isHeader="true" />
+								</div>
 							</template>
 
 							<ul>
