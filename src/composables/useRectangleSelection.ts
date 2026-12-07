@@ -187,6 +187,12 @@ export function useRectangleSelection({ root, boxes, scrollContainer, enabled, s
 			return
 		}
 
+		const container = scrollContainer()
+		if (container instanceof HTMLElement && target === container
+			&& (event.offsetX >= container.clientWidth || event.offsetY >= container.clientHeight)) {
+			return
+		}
+
 		const pressedOnTile = target.closest('[data-tile-id]') !== null
 		if (pressedOnTile && !selectionActive()) {
 			return
