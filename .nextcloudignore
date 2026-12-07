@@ -23,7 +23,6 @@
 /psalm.xml
 /README.md
 /rector.php
-/REUSE.toml
 /screenshots
 /src
 /stylelint.config.cjs
