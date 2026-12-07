@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   update-nextcloud-ocp:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
     # Only allowed to be run on nextcloud repositories
     if: ${{ github.repository_owner == 'nextcloud' }}
@@ -67,17 +67,17 @@ jobs:
             echo 'Not based on master/main/stable*, so skipping freeze check'
             exit 0
           fi
-          curl -sf "https://raw.githubusercontent.com/nextcloud/server/$SERVER_REF/version.php" --output version.php
-          if grep 'OC_VersionString' version.php | grep -q -i -E '(\.0\.0 RC[3-9]|\.[1-9][0-9]* RC)'; then
+          curl -sf "https://raw.githubusercontent.com/nextcloud/server/$SERVER_REF/version.php" --output "$RUNNER_TEMP/version.php"
+          if grep 'OC_VersionString' "$RUNNER_TEMP/version.php" | grep -q -i -E '(\.0\.0 RC[3-9]|\.[1-9][0-9]* RC)'; then
             echo "Merge freeze is active for $SERVER_REF, skipping"
             echo 'active=true' >> $GITHUB_OUTPUT
           fi
-          rm version.php
+          rm "$RUNNER_TEMP/version.php"
 
       - name: Get php version
         id: versions
         if: steps.freeze.outputs.active != 'true' && steps.checkout.outcome == 'success'
-        uses: nextcloud-libraries/nextcloud-version-matrix@cd0211ffcef1065e2020cd579e4843b8746e7a58 # v1.3.3
+        uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
 
       - name: Set up php${{ steps.versions.outputs.php-min }}
         if: steps.freeze.outputs.active != 'true' && steps.checkout.outcome == 'success'
@@ -139,7 +139,7 @@ jobs:
       - name: Create Pull Request
         id: create-pull-request
         if: steps.freeze.outputs.active != 'true' && steps.checkout.outcome == 'success'
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           token: ${{ secrets.COMMAND_BOT_PAT }}
           commit-message: 'chore(dev-deps): Bump nextcloud/ocp package'

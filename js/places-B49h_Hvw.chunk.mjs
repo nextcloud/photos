@@ -1,2 +1,0 @@
-import{g as l}from"./index-CM9CmxyJ.chunk.mjs";import{d as i}from"./AllowedMimes-Dmy13nVJ.chunk.mjs";import{u as n}from"./useFetchCollections-DoNSiIIC.chunk.mjs";import{c as a}from"./icons-Cx77CrA_.chunk.mjs";const s=`/photos/${l()?.uid}/places`,$=i("places",()=>{const o=n(),e=a(()=>o.collectionsWithPrefix(s));function c(t){return o.collections[`${s}/${t}`]||null}function r(t){return o.collectionsFiles[`${s}/${t}`]||[]}return{places:e,getPlace:c,getPlaceFiles:r}});export{s as p,$ as u};
-//# sourceMappingURL=places-B49h_Hvw.chunk.mjs.map
