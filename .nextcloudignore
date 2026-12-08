@@ -30,4 +30,6 @@
 /tsconfig.json
 /vendor-bin
 /vendor/bin
+/vendor/hexogen/kdtree/.github
+/vendor/nelexa/buffer/tests
 /vite.config.ts
