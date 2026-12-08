@@ -6,7 +6,7 @@ SPDX-PackageSupplier = "Nextcloud <info@nextcloud.com>"
 SPDX-PackageDownloadLocation = "https://github.com/nextcloud/photos"
 
 [[annotations]]
-path = [".gitattributes", ".editorconfig", ".tx/config", ".l10nignore", ".npmignore"]
+path = [".gitattributes", ".editorconfig", ".github/npmbuildbot.json", ".tx/config", ".l10nignore", ".npmignore"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "none"
 SPDX-License-Identifier = "CC0-1.0"
