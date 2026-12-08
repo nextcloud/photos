@@ -28,7 +28,7 @@ OC.L10N.register(
     "Name of the album" : "Name des Albums",
     "Location of the album" : "Ort des Albums",
     "Back" : "Zurück",
-    "Add collaborators" : "Mitarbeitende hinzufügen",
+    "Add collaborators" : "Mitbearbeitende hinzufügen",
     "Save" : "Speichern",
     "Create album" : "Album erstellen",
     "Add to Album" : "Zum Album hinzufügen",
