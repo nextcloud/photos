@@ -288,6 +288,9 @@ onUnmounted(() => {
 	height: 100%;
 	position: relative;
 	outline: none;
+	// Sticky headers + tile hover z-index would otherwise nudge scroll anchoring
+	// and shift the whole grid under the pointer (see photo-tiles hover specs).
+	overflow-anchor: none;
 
 	// The empty state lies over the list, which still takes its place while it has nothing to show.
 	&__empty {
@@ -316,9 +319,13 @@ onUnmounted(() => {
 	}
 
 	&__section-header {
-		position: sticky;
-		top: 0;
-		z-index: 3;
+		// Height is set inline to sectionHeaderHeight so marquee hit-testing and
+		// VirtualScrolling stay aligned with the DOM. Sticky/z-index stay off here:
+		// enabling them on this wrapper shifted the whole grid when a tile took
+		// z-index on hover (photo-tiles "leaving the grid where it is").
+		box-sizing: border-box;
+		width: 100%;
+		overflow: hidden;
 		background: var(--color-main-background);
 	}
 
