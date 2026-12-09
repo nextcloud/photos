@@ -71,15 +71,16 @@ class ReverseGeoCoderService {
 	 * nearest entry are left out, and the nearest entry is used when no city
 	 * reaches the coordinates.
 	 *
-	 * @return array{name: string, countryCode: string}
+	 * @return array{id: int, name: string, countryCode: string}
 	 */
 	public function getPlaceForCoordinates(float $latitude, float $longitude): array {
 		$this->loadKdTree();
 		$result = $this->fsSearcher->search(new Point([$latitude, $longitude]), 1);
-		$nearestPlace = $this->getPlaceForPlaceId($result[0]->getId());
+		$nearestId = $result[0]->getId();
+		$nearestPlace = $this->getPlaceForPlaceId($nearestId);
 		$majorCityId = $this->getMajorCityAround($latitude, $longitude, $nearestPlace['countryCode']);
 
-		return $majorCityId === null ? $nearestPlace : $this->getPlaceForPlaceId($majorCityId);
+		return $this->getPlaceForPlaceId($majorCityId ?? $nearestId);
 	}
 
 	/**
@@ -162,12 +163,13 @@ class ReverseGeoCoderService {
 	}
 
 	/**
-	 * @return array{name: string, countryCode: string}
+	 * @return array{id: int, name: string, countryCode: string}
 	 */
 	private function getPlaceForPlaceId(int $placeId): array {
 		$this->loadCities();
 
 		return [
+			'id' => $placeId,
 			'name' => $this->citiesMapping[$placeId],
 			'countryCode' => $this->countryCodesMapping[$placeId],
 		];

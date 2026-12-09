@@ -18,6 +18,8 @@ export type Collection = Folder & {
 	attributes: {
 		nbItems: number // The number of item in the collection.
 		'last-photo': number // The file id for the cover of the collection.
+		/** Display name of the place (city), for place collections keyed by GeoNames id. */
+		'place-name'?: string
 		/** ISO 3166-1 alpha-2 code of the country, for place collections. */
 		'place-country'?: string
 	}

@@ -23,6 +23,8 @@ class PlaceMetadataProvider implements IEventListener {
 
 	public const METADATA_KEY = 'photos-place';
 	public const METADATA_KEY_COUNTRY = 'photos-place-country';
+	/** GeoNames id of the place, used as the place collection identity. */
+	public const METADATA_KEY_ID = 'photos-place-id';
 
 	public function __construct(
 		private readonly MediaPlaceManager $mediaPlaceManager,

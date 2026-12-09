@@ -9,13 +9,23 @@ import mapMarkerSvg from '@mdi/svg/svg/map-marker.svg?raw'
 import { generateUrl } from '@nextcloud/router'
 import PlacesOption from '../../components/PhotosFilters/PlaceOption.vue'
 import { useCollectionsStore } from '../../store/collections.ts'
-import { placesPrefix } from '../../store/places.ts'
-import { usePlacesStore } from '../../store/places.ts'
+import { placesExtraProps, placesPrefix, usePlacesStore } from '../../store/places.ts'
+import { formatPlaceName, getPlaceDisplayName } from '../../utils/placeCountry.ts'
 import { fetchCollections } from '../collectionFetcher.ts'
 
+/** GeoNames id of a place (legacy smart albums may still store a city name). */
 export type PlacesValueType = string
 
 export const placesFilterId = 'places'
+
+/**
+ * Whether the filter value is a GeoNames id rather than a legacy city name.
+ *
+ * @param place - Saved place filter value
+ */
+function isPlaceId(place: string): boolean {
+	return /^\d+$/.test(place)
+}
 
 export const placesFilter: PhotosFilter<PlacesValueType> = {
 	id: placesFilterId,
@@ -23,27 +33,36 @@ export const placesFilter: PhotosFilter<PlacesValueType> = {
 	renderOptionComponent: PlacesOption,
 	async getOptions() {
 		if (Object.values(usePlacesStore().places).length === 0) {
-			const collections = await fetchCollections(placesPrefix)
+			const collections = await fetchCollections(placesPrefix, placesExtraProps)
 			useCollectionsStore().addCollections(collections)
 		}
 
-		return Object.values(Object.values(usePlacesStore().places)).map((place) => {
+		return Object.values(usePlacesStore().places).map((place) => {
+			const name = getPlaceDisplayName(place)
 			return {
 				filterId: placesFilterId,
-				label: place.displayname,
-				value: place.displayname,
+				label: formatPlaceName(name, place.attributes['place-country']),
+				value: place.basename,
 				imgSrc: generateUrl(`/apps/photos/api/v1/preview/${place.attributes['last-photo']}?x=${64}&y=${64}`),
 			}
 		})
 	},
-	getQuery(placesId: PlacesValueType[]): string {
-		const dav = placesId.map((placeId) => `
+	getQuery(placeValues: PlacesValueType[]): string {
+		const comparisons = placeValues
+			.filter((place) => place !== '')
+			.map((place) => {
+				const prop = isPlaceId(place) ? 'nc:metadata-photos-place-id' : 'nc:metadata-photos-place'
+				return `
 			<d:eq>
-				<d:prop><nc:metadata-photos-place/></d:prop>
-				<d:literal>${placeId}</d:literal>
-			</d:eq>
-		`)
+				<d:prop><${prop}/></d:prop>
+				<d:literal>${place}</d:literal>
+			</d:eq>`
+			})
 
-		return `<d:or>${dav.join('')}</d:or>`
+		if (comparisons.length === 0) {
+			return ''
+		}
+
+		return `<d:or>${comparisons.join('')}</d:or>`
 	},
 }
