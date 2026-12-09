@@ -41,7 +41,7 @@ test.describe('A smart album', () => {
 
 		const form = await album.openDetailsForm()
 		await expect(form.filters.getChip('January 1, 2019')).toContainText('December 31, 2019')
-		await expect(form.filters.getChip('Lauris')).toBeVisible()
+		await expect(form.filters.getChip(/^Lauris(, |$)/)).toBeVisible()
 	})
 
 	test('keeps its filters after a reload', async ({ photosApp }) => {
@@ -56,6 +56,6 @@ test.describe('A smart album', () => {
 		await expect(album.grid.getAllMedia()).toHaveCount(1)
 
 		const form = await album.openDetailsForm()
-		await expect(form.filters.getChip('Lauris')).toBeVisible()
+		await expect(form.filters.getChip(/^Lauris(, |$)/)).toBeVisible()
 	})
 })

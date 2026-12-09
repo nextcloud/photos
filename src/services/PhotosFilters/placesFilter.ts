@@ -33,7 +33,7 @@ export const placesFilter: PhotosFilter<PlacesValueType> = {
 	renderOptionComponent: PlacesOption,
 	async getOptions() {
 		if (Object.values(usePlacesStore().places).length === 0) {
-			const collections = await fetchCollections(placesPrefix, placesExtraProps)
+			const collections = await fetchCollections(placesPrefix, {}, placesExtraProps)
 			useCollectionsStore().addCollections(collections)
 		}
 

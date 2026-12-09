@@ -219,7 +219,7 @@ class ReverseGeoCoderService {
 		}
 
 		try {
-			while (($fields = fgetcsv($cities1000TxtStream, 0, "\t")) !== false) {
+			while (($fields = fgetcsv($cities1000TxtStream, 0, "\t", '"', '\\')) !== false) {
 				if (count($fields) < 15) {
 					throw new \Exception('Malformed cities1000.txt row: expected at least 15 fields, got ' . count($fields));
 				}
@@ -233,7 +233,10 @@ class ReverseGeoCoderService {
 						'countryCode' => $fields[8],
 						'population' => (int)$fields[14],
 						'featureCode' => $fields[7],
-					]
+					],
+					',',
+					'"',
+					'\\',
 				);
 				if ($result === false) {
 					throw new \Exception('Failed to write csv line to tmp stream');
