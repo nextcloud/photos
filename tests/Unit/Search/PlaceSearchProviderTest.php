@@ -58,16 +58,16 @@ class PlaceSearchProviderTest extends TestCase {
 	public function testFindsMatchingPlacesOfTheUser(): void {
 		$this->appManager->method('isEnabledForUser')->willReturn(true);
 		$this->placeMapper->expects($this->once())->method('findPlacesForUser')->with('alice')->willReturn([
-			new PlaceInfo('alice', 'Berlin'),
-			new PlaceInfo('alice', 'Zürich'),
-			new PlaceInfo('alice', 'Bern'),
+			new PlaceInfo('alice', '2950159', 'Berlin', 'DE'),
+			new PlaceInfo('alice', '2657896', 'Zürich', 'CH'),
+			new PlaceInfo('alice', '2661552', 'Bern', 'CH'),
 		]);
 
 		$result = $this->provider->search($this->user, $this->query('ber'))->jsonSerialize();
 
 		$this->assertSame(['Berlin', 'Bern'], $this->titles($result));
 		$entry = $result['entries'][0]->jsonSerialize();
-		$this->assertSame('photos.page.indexplaces?path=Berlin', $entry['resourceUrl']);
+		$this->assertSame('photos.page.indexplaces?path=2950159', $entry['resourceUrl']);
 		$this->assertSame('', $entry['thumbnailUrl']);
 		$this->assertSame('/address.svg', $entry['icon']);
 	}
@@ -75,8 +75,8 @@ class PlaceSearchProviderTest extends TestCase {
 	public function testMatchesMultibyteNamesCaseInsensitively(): void {
 		$this->appManager->method('isEnabledForUser')->willReturn(true);
 		$this->placeMapper->method('findPlacesForUser')->willReturn([
-			new PlaceInfo('alice', 'Zürich'),
-			new PlaceInfo('alice', 'Ürümqi'),
+			new PlaceInfo('alice', '2657896', 'Zürich', 'CH'),
+			new PlaceInfo('alice', '1529102', 'Ürümqi', 'CN'),
 		]);
 
 		$result = $this->provider->search($this->user, $this->query('ÜR'))->jsonSerialize();
@@ -87,9 +87,9 @@ class PlaceSearchProviderTest extends TestCase {
 	public function testPaginatesWithCursor(): void {
 		$this->appManager->method('isEnabledForUser')->willReturn(true);
 		$this->placeMapper->method('findPlacesForUser')->willReturn([
-			new PlaceInfo('alice', 'Newport'),
-			new PlaceInfo('alice', 'New York'),
-			new PlaceInfo('alice', 'Newcastle'),
+			new PlaceInfo('alice', '1', 'Newport', 'US'),
+			new PlaceInfo('alice', '2', 'New York', 'US'),
+			new PlaceInfo('alice', '3', 'Newcastle', 'GB'),
 		]);
 
 		$result = $this->provider->search($this->user, $this->query('new', 2, 2))->jsonSerialize();

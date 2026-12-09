@@ -47,11 +47,12 @@ export class PlacesPage {
 	/**
 	 * Open a place and wait for its photos to be rendered.
 	 *
-	 * @param placeName - Name of the place to open
+	 * @param placeId - GeoNames id of the place (the collection basename / URL slug)
+	 * @param placeLabel - Heading text shown for the place ("City, Country" or a matching RegExp)
 	 */
-	public async openPlace(placeName: string): Promise<void> {
-		await this.page.goto(`apps/photos/places/${encodeURIComponent(placeName)}`)
-		await expect(this.page.getByRole('heading', { level: 1, name: placeName })).toBeVisible()
+	public async openPlace(placeId: string, placeLabel: string | RegExp): Promise<void> {
+		await this.page.goto(`apps/photos/places/${encodeURIComponent(placeId)}`)
+		await expect(this.page.getByRole('heading', { level: 1, name: placeLabel })).toBeVisible()
 		await expect(this.grid.getAllMedia().first()).toBeVisible()
 	}
 }

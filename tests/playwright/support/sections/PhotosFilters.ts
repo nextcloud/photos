@@ -7,6 +7,11 @@ import type { Locator, Page } from '@playwright/test'
 
 import { expect } from '@playwright/test'
 
+/** Escape a string for use inside a RegExp. */
+function escapeRegExp(value: string): string {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 /**
  * The filters of a photo listing: a combobox to add one and a row of chips
  * showing the ones that are set.
@@ -85,11 +90,16 @@ export class PhotosFilters {
 	/**
 	 * Filter by a place.
 	 *
-	 * @param place - Name of the place, as the app resolved it from the coordinates
+	 * Options and chips are labeled "City, Country" (e.g. "Lauris, France").
+	 * Passing the city name alone still matches.
+	 *
+	 * @param place - City name, as the app resolved it from the coordinates
 	 */
 	public async selectPlace(place: string): Promise<void> {
-		await this.pickOption(place)
-		await expect(this.getChip(place)).toBeVisible()
+		// Options are labeled "City, Country"; match the city alone or with country.
+		const label = new RegExp(`^${escapeRegExp(place)}(, |$)`)
+		await this.pickOption(label)
+		await expect(this.getChip(label)).toBeVisible()
 	}
 
 	/**
