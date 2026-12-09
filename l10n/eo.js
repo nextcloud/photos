@@ -27,6 +27,7 @@ OC.L10N.register(
     "Home" : "Hejmo",
     "General" : "Ĝenerala",
     "Loading folders…" : "Ŝargado de dosierujoj...",
+    "No favorites yet" : "Ankoraŭ neniu pliŝataĵo",
     "Delete selection" : "Forigi elekton",
     "Details" : "Detaloj",
     "Confirm" : "Konfirmi"
