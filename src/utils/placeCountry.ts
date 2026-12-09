@@ -47,6 +47,16 @@ export function formatPlaceName(place: string, countryCode: string | undefined, 
 }
 
 /**
+ * Display name of a place collection (city), falling back to the DAV basename.
+ *
+ * @param place - Place collection; basename is the GeoNames id
+ */
+export function getPlaceDisplayName(place: Collection): string {
+	const name = place.attributes['place-name']
+	return (name !== undefined && name !== '') ? name : place.basename
+}
+
+/**
  * Group places by country, both sorted by name.
  *
  * @param places - Places, with their country code in the `place-country` attribute
@@ -55,7 +65,7 @@ export function formatPlaceName(place: string, countryCode: string | undefined, 
  */
 export function groupPlacesByCountry(places: Collection[], locale: string = getCanonicalLocale()): { countries: CountryGroup[], others: Collection[] } {
 	const collator = new Intl.Collator(locale)
-	const byName = (a: Collection, b: Collection) => collator.compare(a.basename, b.basename)
+	const byName = (a: Collection, b: Collection) => collator.compare(getPlaceDisplayName(a), getPlaceDisplayName(b))
 
 	const countries = new Map<string, CountryGroup>()
 	const others: Collection[] = []

@@ -11,7 +11,6 @@ namespace OCA\Photos\Sabre;
 use OCA\DAV\Connector\Sabre\File;
 use OCA\Photos\Listener\ExifMetadataProvider;
 use OCA\Photos\Listener\OriginalDateTimeMetadataProvider;
-use OCA\Photos\Listener\PlaceMetadataProvider;
 use OCA\Photos\Service\MediaPlaceManager;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use Sabre\DAV\Exception\BadRequest;
@@ -117,8 +116,7 @@ class MetadataPropPatchPlugin extends ServerPlugin {
 			// The place is derived from the coordinates, keeping the previous
 			// one would leave the photo in the wrong place collection.
 			if (!$this->mediaPlaceManager->setPlaceForMetadata($metadata)) {
-				$metadata->unset(PlaceMetadataProvider::METADATA_KEY);
-				$metadata->unset(PlaceMetadataProvider::METADATA_KEY_COUNTRY);
+				$this->mediaPlaceManager->unsetPlaceForMetadata($metadata);
 			}
 		}
 

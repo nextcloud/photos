@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Photos\Service;
 
-use OCA\Photos\DB\Place\PlaceMapper;
 use OCA\Photos\Listener\ExifMetadataProvider;
 use OCA\Photos\Listener\PlaceMetadataProvider;
 use OCP\FilesMetadata\IFilesMetadataManager;
@@ -18,23 +17,18 @@ class MediaPlaceManager {
 	public function __construct(
 		private readonly IFilesMetadataManager $filesMetadataManager,
 		private readonly ReverseGeoCoderService $rgcService,
-		private readonly PlaceMapper $placeMapper,
 	) {
 	}
 
 	public function setPlaceForFile(int $fileId): void {
 		$metadata = $this->filesMetadataManager->getMetadata($fileId, true);
-		$place = $this->getPlaceForMetadata($metadata);
-
-		if ($place === null) {
-			return;
+		if ($this->setPlaceForMetadata($metadata)) {
+			$this->filesMetadataManager->saveMetadata($metadata);
 		}
-
-		$metadata->setString('gps', $place['name'], true);
 	}
 
 	/**
-	 * Store the place derived from the coordinates and its country code.
+	 * Store the place derived from the coordinates: GeoNames id, name and country.
 	 *
 	 * @return bool false when no place can be derived, the metadata is then left untouched
 	 */
@@ -44,6 +38,7 @@ class MediaPlaceManager {
 			return false;
 		}
 
+		$metadata->setString(PlaceMetadataProvider::METADATA_KEY_ID, (string)$place['id'], true);
 		$metadata->setString(PlaceMetadataProvider::METADATA_KEY, $place['name'], true);
 		if ($place['countryCode'] === '') {
 			$metadata->unset(PlaceMetadataProvider::METADATA_KEY_COUNTRY);
@@ -55,7 +50,16 @@ class MediaPlaceManager {
 	}
 
 	/**
-	 * @return array{name: string, countryCode: string}|null
+	 * Clear the place derived from coordinates.
+	 */
+	public function unsetPlaceForMetadata(IFilesMetadata $metadata): void {
+		$metadata->unset(PlaceMetadataProvider::METADATA_KEY_ID);
+		$metadata->unset(PlaceMetadataProvider::METADATA_KEY);
+		$metadata->unset(PlaceMetadataProvider::METADATA_KEY_COUNTRY);
+	}
+
+	/**
+	 * @return array{id: int, name: string, countryCode: string}|null
 	 */
 	public function getPlaceForMetadata(IFilesMetadata $metadata): ?array {
 		if (!$this->rgcService->arePlacesEnabled() || !$metadata->hasKey(ExifMetadataProvider::METADATA_KEY_GPS)) {

@@ -11,7 +11,8 @@ namespace OCA\Photos\DB\Place;
 class PlaceInfo {
 	public function __construct(
 		private readonly string $userId,
-		private readonly string $place,
+		private readonly string $placeId,
+		private readonly string $placeName,
 		private readonly string $countryCode = '',
 	) {
 	}
@@ -20,8 +21,18 @@ class PlaceInfo {
 		return $this->userId;
 	}
 
+	/**
+	 * GeoNames id of the place, used as the DAV collection name.
+	 */
+	public function getPlaceId(): string {
+		return $this->placeId;
+	}
+
+	/**
+	 * Display name of the place (city).
+	 */
 	public function getPlace(): string {
-		return $this->place;
+		return $this->placeName;
 	}
 
 	/**

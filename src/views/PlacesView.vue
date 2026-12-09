@@ -24,10 +24,10 @@
 					:key="collection.basename"
 					parentRoute="/places"
 					:collectionName="collection.basename"
-					:altImg="t('photos', 'Cover photo for place {placeName}', { placeName: collection.basename })"
+					:altImg="t('photos', 'Cover photo for place {placeName}', { placeName: getPlaceDisplayName(collection) })"
 					:coverUrl="coverUrl(collection.attributes['last-photo'])">
 					<template #default>
-						{{ collection.basename }}
+						{{ getPlaceDisplayName(collection) }}
 					</template>
 
 					<template #subtitle>
@@ -60,7 +60,7 @@ import CollectionsList from '../components/Collection/CollectionsList.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
 import { useFetchCollections } from '../composables/useFetchCollections.ts'
 import { placesExtraProps, placesPrefix, usePlacesStore } from '../store/places.ts'
-import { groupPlacesByCountry } from '../utils/placeCountry.ts'
+import { getPlaceDisplayName, groupPlacesByCountry } from '../utils/placeCountry.ts'
 
 const placesStore = usePlacesStore()
 const { fetchCollections, errorFetchingCollections, loadingCollections } = useFetchCollections()

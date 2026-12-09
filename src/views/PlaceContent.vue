@@ -19,7 +19,7 @@
 					:loading="loadingCollection || loadingCollectionFiles"
 					:params="{ placeName }"
 					:path="'/' + placeName"
-					:title="formatPlaceName(place.basename, place.attributes['place-country'])"
+					:title="formatPlaceName(getPlaceDisplayName(place), place.attributes['place-country'])"
 					@refresh="fetchPlaceFiles" />
 			</template>
 
@@ -62,7 +62,7 @@ import CollectionContent from '../components/Collection/CollectionContent.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
 import { useFetchCollectionContent } from '../composables/useFetchCollectionContent.ts'
 import { placesExtraProps, placesPrefix, usePlacesStore } from '../store/places.ts'
-import { formatPlaceName } from '../utils/placeCountry.ts'
+import { formatPlaceName, getPlaceDisplayName } from '../utils/placeCountry.ts'
 
 const props = withDefaults(defineProps<{
 	placeName?: string

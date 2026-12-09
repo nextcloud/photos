@@ -38,7 +38,7 @@ class PlaceMapper {
 
 		$qb = $this->connection->getQueryBuilder();
 		$qb->from('filecache', 'file');
-		$this->selectPlaceAndCountry($qb);
+		$this->selectPlaceIdNameAndCountry($qb);
 		$rows = $qb->where($qb->expr()->eq('file.storage', $qb->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->in('file.mimetype', $qb->createNamedParameter($mimetypes, IQueryBuilder::PARAM_INT_ARRAY)))
 			->executeQuery()
@@ -48,7 +48,7 @@ class PlaceMapper {
 	}
 
 	/** @return PlaceInfo */
-	public function findPlaceForUser(string $userId, string $place): PlaceInfo {
+	public function findPlaceForUser(string $userId, string $placeId): PlaceInfo {
 		$storageId = $this->rootFolder
 			->getUserFolder($userId)
 			->getMountPoint()
@@ -58,10 +58,10 @@ class PlaceMapper {
 
 		$qb = $this->connection->getQueryBuilder();
 		$qb->from('filecache', 'file');
-		$placeColumn = $this->selectPlaceAndCountry($qb);
+		$idColumn = $this->selectPlaceIdNameAndCountry($qb);
 		$rows = $qb->where($qb->expr()->eq('file.storage', $qb->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->in('file.mimetype', $qb->createNamedParameter($mimetypes, IQueryBuilder::PARAM_INT_ARRAY)))
-			->andWhere($qb->expr()->eq($placeColumn, $qb->createNamedParameter($place)))
+			->andWhere($qb->expr()->eq($idColumn, $qb->createNamedParameter($placeId)))
 			->executeQuery()
 			->fetchAll();
 
@@ -74,54 +74,53 @@ class PlaceMapper {
 	}
 
 	/**
-	 * Select the place and country of the files, counting the files of each pair.
+	 * Select the GeoNames id, display name and country of the files.
 	 *
-	 * @return string the place column, to filter on
+	 * @return string the place-id column, to filter on
 	 */
-	private function selectPlaceAndCountry(IQueryBuilder $qb): string {
+	private function selectPlaceIdNameAndCountry(IQueryBuilder $qb): string {
 		$metadataQuery = $this->filesMetadataManager->getMetadataQuery($qb, 'file', 'fileid');
-		$placeColumn = $metadataQuery->joinIndex(PlaceMetadataProvider::METADATA_KEY, true) . '.meta_value_string';
+		$idColumn = $metadataQuery->joinIndex(PlaceMetadataProvider::METADATA_KEY_ID, true) . '.meta_value_string';
+		$nameColumn = $metadataQuery->joinIndex(PlaceMetadataProvider::METADATA_KEY) . '.meta_value_string';
 		$countryColumn = $metadataQuery->joinIndex(PlaceMetadataProvider::METADATA_KEY_COUNTRY) . '.meta_value_string';
 
-		$qb->selectAlias($placeColumn, 'place')
+		$qb->selectAlias($idColumn, 'place_id')
+			->selectAlias($nameColumn, 'place_name')
 			->selectAlias($countryColumn, 'country')
-			->selectAlias($qb->func()->count('file.fileid'), 'files')
-			->groupBy($placeColumn, $countryColumn);
+			->groupBy($idColumn, $nameColumn, $countryColumn);
 
-		return $placeColumn;
+		return $idColumn;
 	}
 
 	/**
-	 * One place per name, in the country most of its files lie in.
+	 * One place per GeoNames id.
 	 *
-	 * Distinct cities can share a name, and files reverse geocoded before
-	 * countries were stored have none.
+	 * Files reverse-geocoded before place ids were stored have none and are
+	 * left out until metadata is regenerated.
 	 *
-	 * @param array<array{place: string, country: ?string, files: int|string}> $rows
+	 * @param array<array{place_id: string, place_name: ?string, country: ?string}> $rows
 	 * @return list<PlaceInfo>
 	 */
 	private function placesFromRows(string $userId, array $rows): array {
-		/** @var array<string, array<string, int>> $countries */
-		$countries = [];
-		foreach ($rows as $row) {
-			$countries[$row['place']] ??= [];
-			$country = (string)$row['country'];
-			if ($country !== '') {
-				$countries[$row['place']][$country] = (int)$row['files'];
-			}
-		}
-
 		$places = [];
-		foreach ($countries as $place => $fileCounts) {
-			uksort($fileCounts, fn (string $a, string $b): int => [$fileCounts[$b], $a] <=> [$fileCounts[$a], $b]);
-			$places[] = new PlaceInfo($userId, (string)$place, (string)(array_key_first($fileCounts) ?? ''));
+		foreach ($rows as $row) {
+			$placeId = (string)$row['place_id'];
+			if ($placeId === '' || isset($places[$placeId])) {
+				continue;
+			}
+			$places[$placeId] = new PlaceInfo(
+				$userId,
+				$placeId,
+				(string)($row['place_name'] ?? ''),
+				(string)($row['country'] ?? ''),
+			);
 		}
 
-		return $places;
+		return array_values($places);
 	}
 
 	/** @return PlaceFile[] */
-	public function findFilesForUserAndPlace(string $userId, string $place) {
+	public function findFilesForUserAndPlace(string $userId, string $placeId) {
 		$storageId = $this->rootFolder
 			->getUserFolder($userId)
 			->getMountPoint()
@@ -134,10 +133,10 @@ class PlaceMapper {
 		$rows = $qb->select('file.fileid', 'file.name', 'file.mimetype', 'file.size', 'file.unencrypted_size', 'file.encrypted', 'file.mtime', 'file.etag', 'meta_value_string')
 			->from('filecache', 'file');
 		$metadataQuery = $this->filesMetadataManager->getMetadataQuery($qb, 'file', 'fileid');
-		$metadataQuery->joinIndex(PlaceMetadataProvider::METADATA_KEY, true);
+		$metadataQuery->joinIndex(PlaceMetadataProvider::METADATA_KEY_ID, true);
 		$rows = $qb->where($qb->expr()->eq('file.storage', $qb->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->in('file.mimetype', $qb->createNamedParameter($mimetypes, IQueryBuilder::PARAM_INT_ARRAY)))
-			->andWhere($qb->expr()->eq('meta_value_string', $qb->createNamedParameter($place)))
+			->andWhere($qb->expr()->eq('meta_value_string', $qb->createNamedParameter($placeId)))
 			->executeQuery()
 			->fetchAll();
 
@@ -155,7 +154,7 @@ class PlaceMapper {
 		);
 	}
 
-	public function findFileForUserAndPlace(string $userId, string $place, string $fileId, string $fileName): PlaceFile {
+	public function findFileForUserAndPlace(string $userId, string $placeId, string $fileId, string $fileName): PlaceFile {
 		$storageId = $this->rootFolder
 			->getUserFolder($userId)
 			->getMountPoint()
@@ -168,12 +167,12 @@ class PlaceMapper {
 		$rows = $qb->select('file.fileid', 'file.name', 'file.mimetype', 'file.size', 'file.unencrypted_size', 'file.encrypted', 'file.mtime', 'file.etag', 'meta_value_string')
 			->from('filecache', 'file');
 		$metadataQuery = $this->filesMetadataManager->getMetadataQuery($qb, 'file', 'fileid');
-		$metadataQuery->joinIndex(PlaceMetadataProvider::METADATA_KEY, true);
+		$metadataQuery->joinIndex(PlaceMetadataProvider::METADATA_KEY_ID, true);
 		$rows = $qb->where($qb->expr()->eq('file.storage', $qb->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('file.fileid', $qb->createNamedParameter($fileId)))
 			->andWhere($qb->expr()->eq('file.name', $qb->createNamedParameter($fileName)))
 			->andWhere($qb->expr()->in('file.mimetype', $qb->createNamedParameter($mimetypes, IQueryBuilder::PARAM_INT_ARRAY)))
-			->andWhere($qb->expr()->eq('meta_value_string', $qb->createNamedParameter($place)))
+			->andWhere($qb->expr()->eq('meta_value_string', $qb->createNamedParameter($placeId)))
 			->executeQuery()
 			->fetchAll();
 
