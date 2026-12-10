@@ -76,6 +76,7 @@ OC.L10N.register(
     "Latitude" : "عرض جغرافیایی",
     "Longitude" : "عرض جغرافیایی",
     "Remove location" : "حذف مکان",
+    "{position} of {count}" : "{position} از {count}",
     "Create new tag" : "ایجاد برچسب جدید",
     "Add" : "افزودن",
     "Select a custom date range" : "انتخاب بازه زمانی دلخواه",

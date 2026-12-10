@@ -74,6 +74,7 @@ OC.L10N.register(
     "Latitude" : "Latitude",
     "Longitude" : "Lonxitude",
     "Remove location" : "Retirar a localización",
+    "{position} of {count}" : "{position} de {count}",
     "Create new tag" : "Crear unha nova etiqueta",
     "Add" : "Engadir",
     "Select a custom date range" : "Seleccionar un intervalo de datas personalizado",

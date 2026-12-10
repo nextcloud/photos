@@ -74,6 +74,7 @@ OC.L10N.register(
     "Latitude" : "Geografska širina",
     "Longitude" : "Geografska dolina",
     "Remove location" : "Odstrani mesto",
+    "{position} of {count}" : "{position} od {count}",
     "Add" : "Dodaj",
     "Dates" : "Datumi",
     "Jump to specific date in list" : "Skoči na specifičen dan na seznamu",
