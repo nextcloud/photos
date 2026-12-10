@@ -68,6 +68,7 @@ OC.L10N.register(
     "Latitude" : "Географска ширина",
     "Longitude" : "Географска дължина",
     "Remove location" : "Премахване на местоположение",
+    "{position} of {count}" : "{position} от {count}",
     "Add" : "Добавяне",
     "Add to {destination}" : "Добавяне към  {destination}",
     "_{years} year ago_::_{years} years ago_" : ["Преди {years} години","Преди {years} години"],

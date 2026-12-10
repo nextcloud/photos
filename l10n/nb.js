@@ -74,6 +74,7 @@ OC.L10N.register(
     "Latitude" : "Breddegrad",
     "Longitude" : "Lengdegrad",
     "Remove location" : "Fjern plassering",
+    "{position} of {count}" : "{position} av {count}",
     "Create new tag" : "Opprett ny merkelapp",
     "Add" : "Legg til",
     "Dates" : "Datoer",

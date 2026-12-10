@@ -74,6 +74,7 @@ OC.L10N.register(
     "Filename" : "Ім'я файлу",
     "Location" : "Місце розташування",
     "Remove location" : "Вилучити місце розташування",
+    "{position} of {count}" : "{position} з {count}",
     "Create new tag" : "Створити нову мітку",
     "Add" : "Додати",
     "Select a custom date range" : "Виберіть власний діапазон дат",

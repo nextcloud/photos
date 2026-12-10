@@ -70,6 +70,7 @@ OC.L10N.register(
     "Filename" : "Naziv datoteke",
     "Latitude" : "Geografska širina",
     "Longitude" : "Geografska dužina",
+    "{position} of {count}" : "{position} od {count}",
     "Create new tag" : "Stvori novu oznaku",
     "Add" : "Dodaj",
     "Select a custom date range" : "Odaberi prilagođeni raspon datuma",

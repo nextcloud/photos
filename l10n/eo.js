@@ -23,6 +23,7 @@ OC.L10N.register(
     "Cancel" : "Cancel",
     "Filename" : "Dosiernomo",
     "Location" : "Loko",
+    "{position} of {count}" : "{position} el {count}",
     "Add folder" : "Aldoni dosierujon",
     "Home" : "Hejmo",
     "General" : "Ĝenerala",
