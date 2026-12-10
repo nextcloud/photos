@@ -71,6 +71,7 @@ OC.L10N.register(
     "Cancel" : "Ghairi",
     "Filename" : "Jina la faili",
     "Location" : "Mahali/eneo",
+    "{position} of {count}" : "{position} kati ya {count}",
     "Create new tag" : "Unda lebo mpya",
     "Add" : "Ongeza",
     "Select a custom date range" : "Chagua kipindi maalum cha tarehe",

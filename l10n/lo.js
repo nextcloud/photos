@@ -51,6 +51,7 @@ OC.L10N.register(
     "Filename" : "ຊື່ຟາຍ",
     "Location" : "ສະຖານທີ່",
     "Remove location" : "ລຶບສະຖານທີ່",
+    "{position} of {count}" : "{position} ຈາກ {count}",
     "Create new tag" : "Create new tag",
     "Add" : "ເພີ່ມ",
     "Date range" : "ຊ່ວງວັນທີ",
