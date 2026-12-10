@@ -20,8 +20,15 @@ class MediaPlaceManager {
 	) {
 	}
 
+	/**
+	 * Derive and save the place of a file, unless it already has a place id.
+	 */
 	public function setPlaceForFile(int $fileId): void {
 		$metadata = $this->filesMetadataManager->getMetadata($fileId, true);
+		if ($metadata->hasKey(PlaceMetadataProvider::METADATA_KEY_ID)) {
+			return;
+		}
+
 		if ($this->setPlaceForMetadata($metadata)) {
 			$this->filesMetadataManager->saveMetadata($metadata);
 		}
