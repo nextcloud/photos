@@ -7,11 +7,14 @@
 
 namespace OCA\Photos\Controller;
 
+use OCA\Photos\Album\AlbumMapper;
 use OCA\Photos\AppInfo\Application;
+use OCA\Photos\AuditLog\Operation;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\Template\PublicTemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IRequest;
 use OCP\Util;
 
@@ -21,6 +24,8 @@ class PublicAlbumController extends Controller {
 	public function __construct(
 		IRequest $request,
 		IInitialState $initialState,
+		private readonly AlbumMapper $albumMapper,
+		private readonly IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 
@@ -31,7 +36,13 @@ class PublicAlbumController extends Controller {
 	 * @PublicPage
 	 * @NoCSRFRequired
 	 */
-	public function get(): PublicTemplateResponse {
+	public function get(string $token): PublicTemplateResponse {
+		foreach ($this->albumMapper->getSharedAlbumsForCollaborator($token, AlbumMapper::TYPE_LINK) as $album) {
+			$this->eventDispatcher->dispatchTyped(Operation::PublicAlbumAccessed->event('Public link of album %s was accessed', [
+				'albumId' => $album->getId(),
+			]));
+		}
+
 		$this->initialState->provideInitialState('image-mimes', Application::IMAGE_MIMES);
 		$this->initialState->provideInitialState('video-mimes', Application::VIDEO_MIMES);
 		$this->initialState->provideInitialState('maps', false);
