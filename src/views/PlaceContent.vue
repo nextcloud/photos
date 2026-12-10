@@ -17,8 +17,8 @@
 					key="navigation"
 
 					:loading="loadingCollection || loadingCollectionFiles"
-					:params="{ placeName }"
-					:path="'/' + placeName"
+					:params="{ placeId }"
+					:path="'/' + placeId"
 					:title="formatPlaceName(getPlaceDisplayName(place), place.attributes['place-country'])"
 					@refresh="fetchPlaceFiles" />
 			</template>
@@ -65,9 +65,10 @@ import { placesExtraProps, placesPrefix, usePlacesStore } from '../store/places.
 import { formatPlaceName, getPlaceDisplayName } from '../utils/placeCountry.ts'
 
 const props = withDefaults(defineProps<{
-	placeName?: string
+	/** GeoNames id of the place. */
+	placeId?: string
 }>(), {
-	placeName: '/',
+	placeId: '/',
 })
 
 const placesStore = usePlacesStore()
@@ -82,11 +83,11 @@ const {
 
 const showAddPhotosModal = ref(false)
 
-const place = computed(() => placesStore.getPlace(props.placeName))
+const place = computed(() => placesStore.getPlace(props.placeId))
 
-const placeFileName = computed(() => `${placesPrefix}/${props.placeName}`)
+const placeFileName = computed(() => `${placesPrefix}/${props.placeId}`)
 
-const placeFileIds = computed(() => placesStore.getPlaceFiles(props.placeName))
+const placeFileIds = computed(() => placesStore.getPlaceFiles(props.placeId))
 
 async function fetchPlace() {
 	fetchCollection(placeFileName.value, placesExtraProps)
