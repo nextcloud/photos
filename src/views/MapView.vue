@@ -121,7 +121,7 @@ watch(geotaggedPhotos, (newPhotos) => {
 	}
 
 	syncMarkers(newPhotos)
-})
+}, { immediate: true })
 
 watch(map, (currentMap) => {
 	if (currentMap === undefined) {

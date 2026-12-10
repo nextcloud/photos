@@ -85,6 +85,11 @@ export function createPhotosMap(options: CreatePhotosMapOptions): PhotosMapHandl
 
 	if (onError !== undefined) {
 		map.on('error', (event) => {
+			// A single tile failing leaves the rest of the map usable.
+			if ('tile' in event) {
+				return
+			}
+
 			const error = event.error instanceof Error
 				? event.error
 				: new Error(typeof event.error === 'string' ? event.error : 'Map failed to load')

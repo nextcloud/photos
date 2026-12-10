@@ -36,13 +36,25 @@ export function createPhotoMapMarker(
 	element.classList.add('photos-map-marker')
 	element.title = label
 	element.setAttribute('aria-label', label)
+	element.setAttribute('role', 'button')
+	element.tabIndex = 0
+
+	const onKeyDown = (event: KeyboardEvent) => {
+		if (event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault()
+			onClick()
+		}
+	}
+
 	element.addEventListener('click', onClick)
+	element.addEventListener('keydown', onKeyDown)
 	marker.setLngLat(toLngLat(coordinates)).addTo(map)
 
 	return {
 		marker,
 		destroy() {
 			element.removeEventListener('click', onClick)
+			element.removeEventListener('keydown', onKeyDown)
 			marker.remove()
 		},
 	}
