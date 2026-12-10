@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { placesFilter as PlacesFilter } from './placesFilter.ts'
+
 import { beforeAll, describe, expect, test, vi } from 'vitest'
 
 const placesExtraProps = ['<nc:place-name />', '<nc:place-country />']
@@ -33,7 +35,7 @@ function getComparisons(query: string): { prop: string, literal: string }[] {
 }
 
 describe('placesFilter.getOptions', () => {
-	let placesFilter: typeof import('./placesFilter.ts').placesFilter
+	let placesFilter: typeof PlacesFilter
 
 	beforeAll(async () => {
 		({ placesFilter } = await import('./placesFilter.ts'))
@@ -50,7 +52,7 @@ describe('placesFilter.getOptions', () => {
 })
 
 describe('placesFilter.getQuery', () => {
-	let placesFilter: typeof import('./placesFilter.ts').placesFilter
+	let placesFilter: typeof PlacesFilter
 
 	beforeAll(async () => {
 		({ placesFilter } = await import('./placesFilter.ts'))
