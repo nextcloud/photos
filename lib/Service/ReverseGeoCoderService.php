@@ -22,7 +22,6 @@ use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\Http\Client\IClientService;
 use OCP\IConfig;
-use Psr\Log\LoggerInterface;
 
 class ReverseGeoCoderService {
 	public const CONFIG_DISABLE_PLACES = 'disable_places';
@@ -36,8 +35,15 @@ class ReverseGeoCoderService {
 	/** GeoNames feature code of a section of a populated place, such as a ward or a borough. */
 	private const FEATURE_CODE_SECTION = 'PPLX';
 	private const EARTH_RADIUS = 6371.0;
-	/** Number of columns of the cached cities list. */
-	private const CITIES_COLUMNS = 7;
+	/**
+	 * Files of the cached cities list and of its k-d tree. The version in their
+	 * names is raised whenever their format changes, so that a list cached in
+	 * an older format is downloaded again rather than read.
+	 */
+	private const CITIES_FILE = 'cities1000.v2.csv';
+	private const KD_TREE_FILE = 'cities1000.v2.bin';
+	/** Files of the cities list cached in older formats. */
+	private const LEGACY_FILES = ['cities1000.csv', 'cities1000.bin'];
 	private ?ISimpleFolder $geoNameFolderCache = null;
 	private ?NearestSearch $fsSearcher = null;
 	/** @var array<int, string> */
@@ -51,7 +57,6 @@ class ReverseGeoCoderService {
 		private readonly IAppData $appData,
 		private readonly IClientService $clientService,
 		private readonly IConfig $config,
-		private readonly LoggerInterface $logger,
 	) {
 	}
 
@@ -184,7 +189,7 @@ class ReverseGeoCoderService {
 	}
 
 	private function downloadCities1000(bool $force = false): void {
-		if (!$this->arePlacesEnabled() || ($this->geoNameFolder()->fileExists('cities1000.csv') && !$force)) {
+		if (!$this->arePlacesEnabled() || ($this->geoNameFolder()->fileExists(self::CITIES_FILE) && !$force)) {
 			return;
 		}
 
@@ -210,12 +215,12 @@ class ReverseGeoCoderService {
 		}
 
 		// Dump the txt file info into a smaller csv file.
-		$destinationStream = $this->geoNameFolder()->newFile('cities1000.csv')->write();
+		$destinationStream = $this->geoNameFolder()->newFile(self::CITIES_FILE)->write();
 		if ($destinationStream === false || !is_resource($destinationStream)) {
 			fclose($cities1000TxtStream);
 			$zip->close();
 			unlink($cities1000ZipTmpFileName);
-			throw new \Exception('Failed to open destination stream for cities1000.csv');
+			throw new \Exception('Failed to open destination stream for ' . self::CITIES_FILE);
 		}
 
 		try {
@@ -252,30 +257,29 @@ class ReverseGeoCoderService {
 
 	/**
 	 * The rows of the cached cities list, one at a time as the list is too
-	 * large to be held in memory along with what is built from it. A list
-	 * cached before a column was added yields the default for that column.
+	 * large to be held in memory along with what is built from it.
 	 *
 	 * @return \Generator<int, array{id: int, name: string, latitude: float, longitude: float, countryCode: string, population: int, featureCode: string}>
 	 */
 	private function loadCities1000(): \Generator {
-		$csvStream = $this->geoNameFolder()->getFile('cities1000.csv')->read();
+		$csvStream = $this->geoNameFolder()->getFile(self::CITIES_FILE)->read();
 		if ($csvStream === false || !is_resource($csvStream)) {
-			throw new \Exception('Failed to open cities1000.csv for reading.');
+			throw new \Exception('Failed to open ' . self::CITIES_FILE . ' for reading.');
 		}
 
 		try {
 			while (($fields = fgetcsv($csvStream, 0, ',', '"', '\\')) !== false) {
-				if (count($fields) < 4) {
-					throw new \Exception('Malformed cities1000.csv row: expected at least 4 fields, got ' . count($fields));
+				if (count($fields) < 7) {
+					throw new \Exception('Malformed ' . self::CITIES_FILE . ' row: expected 7 fields, got ' . count($fields));
 				}
 				yield [
 					'id' => (int)$fields[0],
 					'name' => $fields[1],
 					'latitude' => (float)$fields[2],
 					'longitude' => (float)$fields[3],
-					'countryCode' => $fields[4] ?? '',
-					'population' => (int)($fields[5] ?? 0),
-					'featureCode' => $fields[6] ?? '',
+					'countryCode' => $fields[4],
+					'population' => (int)$fields[5],
+					'featureCode' => $fields[6],
 				];
 			}
 		} finally {
@@ -284,7 +288,7 @@ class ReverseGeoCoderService {
 	}
 
 	public function buildKDTree($force = false): void {
-		if ($this->geoNameFolder()->fileExists('cities1000.bin') && !$force) {
+		if ($this->geoNameFolder()->fileExists(self::KD_TREE_FILE) && !$force) {
 			return;
 		}
 
@@ -300,28 +304,19 @@ class ReverseGeoCoderService {
 		$kdTreeTmpFileName = tempnam(sys_get_temp_dir(), 'nextcloud_photos_');
 		$persister->convert($tree, $kdTreeTmpFileName);
 		$kdTreeString = file_get_contents($kdTreeTmpFileName);
-		$this->geoNameFolder()->newFile('cities1000.bin', $kdTreeString);
+		$this->geoNameFolder()->newFile(self::KD_TREE_FILE, $kdTreeString);
 		unlink($kdTreeTmpFileName);
 	}
 
 	/**
-	 * Whether the cached cities list predates one of its columns: the country
-	 * codes, the populations or the feature codes.
+	 * Delete the cities list and k-d tree cached in older formats.
 	 */
-	private function isCities1000Outdated(): bool {
-		if (!$this->arePlacesEnabled() || !$this->geoNameFolder()->fileExists('cities1000.csv')) {
-			return false;
+	public function removeLegacyFiles(): void {
+		foreach (self::LEGACY_FILES as $fileName) {
+			if ($this->geoNameFolder()->fileExists($fileName)) {
+				$this->geoNameFolder()->getFile($fileName)->delete();
+			}
 		}
-
-		$csvStream = $this->geoNameFolder()->getFile('cities1000.csv')->read();
-		if ($csvStream === false || !is_resource($csvStream)) {
-			return false;
-		}
-
-		$fields = fgetcsv($csvStream, 0, ',', '"', '\\');
-		fclose($csvStream);
-
-		return $fields !== false && count($fields) < self::CITIES_COLUMNS;
 	}
 
 	private function loadKdTree(): void {
@@ -329,16 +324,8 @@ class ReverseGeoCoderService {
 			return;
 		}
 
-		if ($this->isCities1000Outdated()) {
-			try {
-				$this->buildKDTree(true);
-			} catch (\Exception $e) {
-				$this->logger->warning('Failed to update the cities list, places will be the nearest entry of the outdated one', ['exception' => $e]);
-			}
-		}
-
 		$this->buildKDTree();
-		$kdTreeFileContent = $this->geoNameFolder()->getFile('cities1000.bin')->getContent();
+		$kdTreeFileContent = $this->geoNameFolder()->getFile(self::KD_TREE_FILE)->getContent();
 		$kdTreeTmpFileName = tempnam(sys_get_temp_dir(), 'nextcloud_photos_');
 		file_put_contents($kdTreeTmpFileName, $kdTreeFileContent);
 		$fsTree = new FSKDTree($kdTreeTmpFileName, new ItemFactory());

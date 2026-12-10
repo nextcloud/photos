@@ -38,7 +38,9 @@ class MediaPlaceManagerTest extends TestCase {
 	}
 
 	private function withCoordinates(): void {
-		$this->metadata->method('hasKey')->with(ExifMetadataProvider::METADATA_KEY_GPS)->willReturn(true);
+		$this->metadata->method('hasKey')->willReturnCallback(
+			fn (string $key): bool => $key === ExifMetadataProvider::METADATA_KEY_GPS,
+		);
 		$this->metadata->method('getArray')
 			->with(ExifMetadataProvider::METADATA_KEY_GPS)
 			->willReturn(['latitude' => 48.8583, 'longitude' => 2.2945]);
@@ -125,6 +127,18 @@ class MediaPlaceManagerTest extends TestCase {
 		$this->filesMetadataManager->expects($this->once())
 			->method('saveMetadata')
 			->with($this->metadata);
+
+		$this->manager->setPlaceForFile(42);
+	}
+
+	public function testSkipsAFileThatAlreadyHasAPlaceId(): void {
+		$this->filesMetadataManager->method('getMetadata')->with(42, true)->willReturn($this->metadata);
+		$this->metadata->method('hasKey')->willReturnCallback(
+			fn (string $key): bool => in_array($key, [PlaceMetadataProvider::METADATA_KEY_ID, ExifMetadataProvider::METADATA_KEY_GPS], true),
+		);
+
+		$this->rgcService->expects($this->never())->method('getPlaceForCoordinates');
+		$this->filesMetadataManager->expects($this->never())->method('saveMetadata');
 
 		$this->manager->setPlaceForFile(42);
 	}

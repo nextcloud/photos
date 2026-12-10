@@ -18,7 +18,6 @@ use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IConfig;
 use PHPUnit\Framework\MockObject\MockObject;
-use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class ReverseGeoCoderServiceTest extends TestCase {
@@ -47,7 +46,6 @@ class ReverseGeoCoderServiceTest extends TestCase {
 
 	private string $folderPath;
 	private IClient&MockObject $client;
-	private LoggerInterface&MockObject $logger;
 	private ReverseGeoCoderService $service;
 
 	protected function setUp(): void {
@@ -67,9 +65,7 @@ class ReverseGeoCoderServiceTest extends TestCase {
 		$appData = $this->createMock(IAppData::class);
 		$appData->method('getFolder')->with('geonames')->willReturn($this->createFolder());
 
-		$this->logger = $this->createMock(LoggerInterface::class);
-
-		$this->service = new ReverseGeoCoderService($appData, $clientService, $config, $this->logger);
+		$this->service = new ReverseGeoCoderService($appData, $clientService, $config);
 	}
 
 	protected function tearDown(): void {
@@ -105,6 +101,7 @@ class ReverseGeoCoderServiceTest extends TestCase {
 		$file->method('getContent')->willReturnCallback(fn (): string => file_get_contents($path));
 		$file->method('read')->willReturnCallback(fn () => fopen($path, 'r'));
 		$file->method('write')->willReturnCallback(fn () => fopen($path, 'w'));
+		$file->method('delete')->willReturnCallback(fn () => unlink($path));
 
 		return $file;
 	}
@@ -136,11 +133,13 @@ class ReverseGeoCoderServiceTest extends TestCase {
 	}
 
 	/**
-	 * Write the cities list as it was cached when it had the given number of columns.
+	 * Write the cities list and k-d tree as they were cached before place ids
+	 * and countries were stored.
 	 */
-	private function writeOutdatedCities(int $columns = 4): void {
-		$rows = array_map(fn (array $city): string => implode(',', array_slice($city, 0, $columns)), self::CITIES);
+	private function writeLegacyFiles(): void {
+		$rows = array_map(fn (array $city): string => implode(',', array_slice($city, 0, 4)), self::CITIES);
 		file_put_contents($this->folderPath . '/cities1000.csv', implode("\n", $rows) . "\n");
+		file_put_contents($this->folderPath . '/cities1000.bin', 'legacy k-d tree');
 	}
 
 	public static function dataCoordinatesInACity(): array {
@@ -204,18 +203,8 @@ class ReverseGeoCoderServiceTest extends TestCase {
 		);
 	}
 
-	public function testRefreshesACitiesListWithoutCountries(): void {
-		$this->writeOutdatedCities();
-		$this->expectDownloads(1);
-
-		$this->assertSame(
-			self::place('Berlin', 'DE'),
-			$this->service->getPlaceForCoordinates(52.5, 13.4),
-		);
-	}
-
-	public function testRefreshesACitiesListWithoutPopulations(): void {
-		$this->writeOutdatedCities(5);
+	public function testDownloadsTheCitiesListRatherThanReadingALegacyOne(): void {
+		$this->writeLegacyFiles();
 		$this->expectDownloads(1);
 
 		$this->assertSame(
@@ -224,26 +213,31 @@ class ReverseGeoCoderServiceTest extends TestCase {
 		);
 	}
 
-	public function testFallsBackToTheNearestPlaceWhenTheCitiesListCannotBeRefreshed(): void {
-		$this->writeOutdatedCities(5);
+	public function testFailsWhenTheCitiesListCannotBeDownloadedRatherThanReadingALegacyOne(): void {
+		$this->writeLegacyFiles();
 		$this->client->expects($this->once())->method('get')->willThrowException(new \Exception('offline'));
-		$this->logger->expects($this->once())->method('warning');
 
-		$this->assertSame(
-			self::place('Vanves', 'FR'),
-			$this->service->getPlaceForCoordinates(48.8214, 2.2897),
-		);
+		$this->expectExceptionMessage('offline');
+		$this->service->getPlaceForCoordinates(48.8214, 2.2897);
 	}
 
-	public function testKeepsTheCitiesListWithoutCountriesWhenItCannotBeRefreshed(): void {
-		$this->writeOutdatedCities();
-		$this->client->expects($this->once())->method('get')->willThrowException(new \Exception('offline'));
-		$this->logger->expects($this->once())->method('warning');
+	public function testRemovesTheLegacyFiles(): void {
+		$this->writeLegacyFiles();
+		$this->expectDownloads(1);
+		$this->service->getPlaceForCoordinates(48.8214, 2.2897);
 
-		$this->assertSame(
-			['id' => 2950159, 'name' => 'Berlin', 'countryCode' => ''],
-			$this->service->getPlaceForCoordinates(52.5, 13.4),
-		);
+		$this->service->removeLegacyFiles();
+
+		$this->assertFileDoesNotExist($this->folderPath . '/cities1000.csv');
+		$this->assertFileDoesNotExist($this->folderPath . '/cities1000.bin');
+		$this->assertFileExists($this->folderPath . '/cities1000.v2.csv');
+		$this->assertFileExists($this->folderPath . '/cities1000.v2.bin');
+	}
+
+	public function testRemovingTheLegacyFilesWithoutAnyIsANoop(): void {
+		$this->service->removeLegacyFiles();
+
+		$this->assertSame([], glob($this->folderPath . '/*'));
 	}
 
 	/**
