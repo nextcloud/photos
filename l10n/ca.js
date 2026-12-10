@@ -70,6 +70,7 @@ OC.L10N.register(
     "Location" : "Ubicació",
     "Latitude" : "Latitud",
     "Longitude" : "Longitud",
+    "{position} of {count}" : "{position} de {count}",
     "Create new tag" : "Crea una etiqueta nova",
     "Add" : "Afegeix",
     "Dates" : "Dates",

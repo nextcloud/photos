@@ -73,6 +73,7 @@ OC.L10N.register(
     "Filename" : "اسم الملف",
     "Location" : "الموقع",
     "Remove location" : "إزالة الموقع",
+    "{position} of {count}" : "{position} من {count}",
     "Create new tag" : "إنشاء وسم جديد",
     "Add" : "إضافة ",
     "Dates" : "التواريخ",

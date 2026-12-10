@@ -74,6 +74,7 @@ OC.L10N.register(
     "Latitude" : "Географска ширина",
     "Longitude" : "Географска висина",
     "Remove location" : "Уклони локацију",
+    "{position} of {count}" : "{position} од {count}",
     "Create new tag" : "Креирај нову ознаку",
     "Add" : "Додај",
     "Select a custom date range" : "Изаберите произвољни опсег датума",

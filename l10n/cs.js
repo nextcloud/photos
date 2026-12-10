@@ -79,6 +79,7 @@ OC.L10N.register(
     "Latitude" : "Zem. šířka",
     "Longitude" : "Zem. délka",
     "Remove location" : "Odebrat umístění",
+    "{position} of {count}" : "{position} z {count}",
     "Create new tag" : "Vytvořit nový  štítek",
     "Add" : "Přidat",
     "Select a custom date range" : "Vyberte uživatelsky určené datumové rozmezí",
