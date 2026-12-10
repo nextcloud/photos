@@ -49,6 +49,25 @@ describe('placesFilter.getOptions', () => {
 
 		expect(fetchCollections).toHaveBeenCalledWith(placesPrefix, {}, placesExtraProps)
 	})
+
+	test('offers each place by its GeoNames id, labelled with its name and country', async () => {
+		usePlacesStore.mockReturnValue({
+			places: {
+				[`${placesPrefix}/2988507`]: {
+					basename: '2988507',
+					attributes: { 'place-name': 'Paris', 'place-country': 'FR', 'last-photo': 42 },
+				},
+			},
+		})
+		fetchCollections.mockClear()
+
+		const options = await placesFilter.getOptions()
+
+		expect(fetchCollections).not.toHaveBeenCalled()
+		expect(options).toHaveLength(1)
+		expect(options[0]).toMatchObject({ filterId: 'places', value: '2988507', label: 'Paris, France' })
+		expect(options[0].imgSrc).toContain('/apps/photos/api/v1/preview/42')
+	})
 })
 
 describe('placesFilter.getQuery', () => {
