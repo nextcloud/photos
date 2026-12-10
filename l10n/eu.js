@@ -76,6 +76,7 @@ OC.L10N.register(
     "Latitude" : "Latitudea",
     "Longitude" : "Longitudea",
     "Remove location" : "Kendu kokapena",
+    "{position} of {count}" : "{position} / {count}",
     "Create new tag" : "Sortu etiketa berria",
     "Add" : "Gehitu",
     "Select a custom date range" : "Hautatu data tarte pertsonalizatu bat",

@@ -23,10 +23,12 @@ OC.L10N.register(
     "Cancel" : "Cancel",
     "Filename" : "Dosiernomo",
     "Location" : "Loko",
+    "{position} of {count}" : "{position} el {count}",
     "Add folder" : "Aldoni dosierujon",
     "Home" : "Hejmo",
     "General" : "Ĝenerala",
     "Loading folders…" : "Ŝargado de dosierujoj...",
+    "No favorites yet" : "Ankoraŭ neniu pliŝataĵo",
     "Delete selection" : "Forigi elekton",
     "Details" : "Detaloj",
     "Confirm" : "Konfirmi"

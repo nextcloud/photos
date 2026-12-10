@@ -45,6 +45,7 @@
     "Cancel" : "Atcelt",
     "Filename" : "Datnes nosaukums",
     "Location" : "Atrašanās vieta",
+    "{position} of {count}" : "{position} no {count}",
     "Add" : "Pievienot",
     "Dates" : "Datumi",
     "_{years} year ago_::_{years} years ago_" : ["pirms {years} gadiem","pirms {years} gada","pirms {years} gadiem"],

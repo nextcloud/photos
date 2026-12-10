@@ -69,6 +69,7 @@ OC.L10N.register(
     "Filename" : "Nome do ficheiro",
     "Location" : "Localização:",
     "Remove location" : "Remover localização",
+    "{position} of {count}" : "{position} de {count}",
     "Create new tag" : "Criar nova etiqueta",
     "Add" : "Adicionar",
     "Select a custom date range" : "Selecione um intervalo de datas personalizado",

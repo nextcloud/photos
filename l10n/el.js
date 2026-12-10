@@ -75,6 +75,7 @@ OC.L10N.register(
     "Latitude" : "Γεωγραφικό πλάτος",
     "Longitude" : "Γεωγραφικό μήκος",
     "Remove location" : "Αφαίρεση τοποθεσίας",
+    "{position} of {count}" : "{position} από {count}",
     "Create new tag" : "Δημιουργία νέας ετικέτας",
     "Add" : "Προσθήκη",
     "Select a custom date range" : "Επιλογή προσαρμοσμένου εύρους ημερομηνιών",

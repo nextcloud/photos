@@ -59,7 +59,7 @@
     "@nextcloud/vue": "^9.12.0",
     "axios": "^1.21.0",
     "camelcase": "^10.0.0",
-    "debounce": "^3.0.0",
+    "debounce": "^4.0.0",
     "he": "^2.0.0",
     "maplibre-gl": "^6.21.0",
     "path-posix": "^1.0.0",
