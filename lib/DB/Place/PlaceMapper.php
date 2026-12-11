@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Photos\DB\Place;
 
 use OCA\Photos\AppInfo\Application;
+use OCA\Photos\DB\FileSize;
 use OCA\Photos\Listener\PlaceMetadataProvider;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\IMimeTypeLoader;
@@ -89,7 +90,7 @@ class PlaceMapper {
 
 		$qb = $this->connection->getQueryBuilder();
 
-		$rows = $qb->select('file.fileid', 'file.name', 'file.mimetype', 'file.size', 'file.mtime', 'file.etag', 'meta_value_string')
+		$rows = $qb->select('file.fileid', 'file.name', 'file.mimetype', 'file.size', 'file.unencrypted_size', 'file.encrypted', 'file.mtime', 'file.etag', 'meta_value_string')
 			->from('filecache', 'file');
 		$metadataQuery = $this->filesMetadataManager->getMetadataQuery($qb, 'file', 'fileid');
 		$metadataQuery->joinIndex(PlaceMetadataProvider::METADATA_KEY, true);
@@ -104,7 +105,7 @@ class PlaceMapper {
 				(int)$row['fileid'],
 				$row['name'],
 				$this->mimeTypeLoader->getMimetypeById($row['mimetype']),
-				(int)$row['size'],
+				FileSize::fromRow($row),
 				(int)$row['mtime'],
 				$row['etag'],
 				$row['meta_value_string']
@@ -123,7 +124,7 @@ class PlaceMapper {
 
 		$qb = $this->connection->getQueryBuilder();
 
-		$rows = $qb->select('file.fileid', 'file.name', 'file.mimetype', 'file.size', 'file.mtime', 'file.etag', 'meta_value_string')
+		$rows = $qb->select('file.fileid', 'file.name', 'file.mimetype', 'file.size', 'file.unencrypted_size', 'file.encrypted', 'file.mtime', 'file.etag', 'meta_value_string')
 			->from('filecache', 'file');
 		$metadataQuery = $this->filesMetadataManager->getMetadataQuery($qb, 'file', 'fileid');
 		$metadataQuery->joinIndex(PlaceMetadataProvider::METADATA_KEY, true);
@@ -143,7 +144,7 @@ class PlaceMapper {
 			(int)$rows[0]['fileid'],
 			$rows[0]['name'],
 			$this->mimeTypeLoader->getMimetypeById($rows[0]['mimetype']),
-			(int)$rows[0]['size'],
+			FileSize::fromRow($rows[0]),
 			(int)$rows[0]['mtime'],
 			$rows[0]['etag'],
 			$rows[0]['meta_value_string']
