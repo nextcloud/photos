@@ -136,6 +136,7 @@ OC.L10N.register(
     "This folder does not exist" : "Karpeta hau ez da existitzen",
     "Loading folders…" : "Karpetak kargatzen...",
     "No photos in here" : "Argazkirik ez hemen",
+    "No memories yet" : "Oraindik ez dago memoriarik",
     "Taken on {date} at {time}" : "{date} egunean {time} orduan ateratakoa",
     "Add photos to this place" : "Gehitu argazkiak leku honetara",
     "Cover photo for place {placeName}" : "{placeName} tokiaren azaleko argazkia",

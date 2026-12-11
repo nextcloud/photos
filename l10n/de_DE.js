@@ -87,7 +87,7 @@ OC.L10N.register(
     "Photo metadata" : "Foto-Metadaten",
     "Filename" : "Dateiname",
     "Place" : "Ort",
-    "Location" : "Ort",
+    "Location" : "Standort",
     "This photo carries no camera metadata." : "Dieses Foto enthält keine Kamera-Metadaten.",
     "Both coordinates are required" : "Beide Koordinaten erforderlich",
     "Enter decimal degrees between -{limit} and {limit}" : "Dezimalgrade zwischen -{limit} und {limit} eingeben",
