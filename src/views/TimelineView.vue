@@ -173,6 +173,7 @@
 		<FilesListViewer
 			:containerElement="appContent"
 			class="timeline__file-list"
+			:class="{ 'timeline__file-list--with-scrubber': monthsList.length > 1 }"
 			:fileIdsBySection="fileIdsByMonth"
 			:sections="monthsList"
 			:loading="loadingFiles"
@@ -518,6 +519,14 @@ onUnmounted(() => {
 
 	&__file-list {
 		padding: 0 64px;
+
+		// The end side leaves room for the year labels of the date scrubber,
+		// which hides itself below the same height.
+		&--with-scrubber {
+			@media (min-height: 481px) {
+				padding-inline-end: 96px;
+			}
+		}
 
 		@media only screen and (max-width: 1200px) {
 			padding: 0 4px;

@@ -164,11 +164,28 @@ test.describe('The date scrubber of the timeline', () => {
 		await scrubber.expectCurrentMonth(NEWEST_MONTH)
 	})
 
-	test('brings the track out while it is hovered', async ({ page, photosApp }) => {
+	test('brings the ticks out while it is hovered, and keeps the years in view', async ({ page, photosApp }) => {
+		const { scrubber } = photosApp.timeline
+		const label = scrubber.yearLabel(YEARS[0])
+		const tick = scrubber.ticks().first()
+
+		await expect(label).toHaveCSS('opacity', '1')
+		await expect(tick).toHaveCSS('opacity', '0')
+
+		await scrubber.track().hover()
+		await expect(tick).toHaveCSS('opacity', '1')
+
+		await page.mouse.move(0, 0)
+		await expect(tick).toHaveCSS('opacity', '0')
+		await expect(label).toHaveCSS('opacity', '1')
+	})
+
+	test('shows the years only while it is hovered on a narrow viewport', async ({ page, photosApp }) => {
 		const { scrubber } = photosApp.timeline
 		const label = scrubber.yearLabel(YEARS[0])
 
-		// Idle it is only a hairline, so it does not compete with the photos.
+		// The photos take the whole width there, the labels would cover them.
+		await page.setViewportSize({ width: 1024, height: 720 })
 		await expect(label).toHaveCSS('opacity', '0')
 
 		await scrubber.track().hover()
