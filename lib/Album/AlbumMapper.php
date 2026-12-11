@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Photos\Album;
 
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use OCA\Photos\DB\FileSize;
 use OCA\Photos\Exception\AlreadyInAlbumException;
 use OCA\Photos\Filters\FiltersManager;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -173,7 +174,7 @@ class AlbumMapper {
 	 */
 	public function getForAlbumIdAndUserWithFiles(int $albumId, string $userId, array $filters): array {
 		$query = $this->connection->getQueryBuilder();
-		$query->select('fileid', 'mimetype', 'a.album_id', 'size', 'mtime', 'etag', 'added', 'owner')
+		$query->select('fileid', 'mimetype', 'a.album_id', 'size', 'f.unencrypted_size', 'f.encrypted', 'mtime', 'etag', 'added', 'owner')
 			->selectAlias('f.name', 'file_name')
 			->selectAlias('a.name', 'album_name')
 			->from('photos_albums', 'a')
@@ -187,7 +188,7 @@ class AlbumMapper {
 		foreach ($rows as $row) {
 			if ($row['fileid']) {
 				$mimeType = $this->mimeTypeLoader->getMimetypeById((int)$row['mimetype']);
-				$files[] = new AlbumFile((int)$row['fileid'], $row['file_name'], $mimeType, (int)$row['size'], (int)$row['mtime'], $row['etag'], (int)$row['added'], $row['owner'], 'user');
+				$files[] = new AlbumFile((int)$row['fileid'], $row['file_name'], $mimeType, FileSize::fromRow($row), (int)$row['mtime'], $row['etag'], (int)$row['added'], $row['owner'], 'user');
 			}
 		}
 
@@ -209,7 +210,7 @@ class AlbumMapper {
 
 	public function getForAlbumIdAndFileId(int $albumId, int $fileId): ?AlbumFile {
 		$query = $this->connection->getQueryBuilder();
-		$query->select('fileid', 'mimetype', 'a.album_id', 'user', 'size', 'mtime', 'etag', 'location', 'created', 'last_added_photo', 'added', 'owner')
+		$query->select('fileid', 'mimetype', 'a.album_id', 'user', 'size', 'f.unencrypted_size', 'f.encrypted', 'mtime', 'etag', 'location', 'created', 'last_added_photo', 'added', 'owner')
 			->selectAlias('f.name', 'file_name')
 			->selectAlias('a.name', 'album_name')
 			->from('photos_albums', 'a')
@@ -224,7 +225,7 @@ class AlbumMapper {
 		}
 
 		$mimeType = $this->mimeTypeLoader->getMimetypeById((int)$row['mimetype']);
-		return new AlbumFile((int)$row['fileid'], $row['file_name'], $mimeType, (int)$row['size'], (int)$row['mtime'], $row['etag'], (int)$row['added'], $row['owner'], 'user');
+		return new AlbumFile((int)$row['fileid'], $row['file_name'], $mimeType, FileSize::fromRow($row), (int)$row['mtime'], $row['etag'], (int)$row['added'], $row['owner'], 'user');
 	}
 
 	public function addFile(int $albumId, int $fileId, string $owner): void {
@@ -487,7 +488,7 @@ class AlbumMapper {
 	public function getSharedAlbumsForCollaboratorWithFiles(string $collaboratorId, int $collaboratorType): array {
 		$query = $this->connection->getQueryBuilder();
 		$rows = $query
-			->select('fileid', 'mimetype', 'a.album_id', 'size', 'mtime', 'etag', 'location', 'created', 'last_added_photo', 'added', 'owner', 'filters')
+			->select('fileid', 'mimetype', 'a.album_id', 'size', 'f.unencrypted_size', 'f.encrypted', 'mtime', 'etag', 'location', 'created', 'last_added_photo', 'added', 'owner', 'filters')
 			->selectAlias('f.name', 'file_name')
 			->selectAlias('a.name', 'album_name')
 			->selectAlias('a.user', 'album_user')
@@ -511,7 +512,7 @@ class AlbumMapper {
 					(int)$row['fileid'],
 					$row['file_name'],
 					$mimeType,
-					(int)$row['size'],
+					FileSize::fromRow($row),
 					(int)$row['mtime'],
 					$row['etag'],
 					(int)$row['added'],
