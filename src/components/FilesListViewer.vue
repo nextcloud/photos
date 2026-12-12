@@ -3,7 +3,12 @@
  - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<div class="files-list-viewer">
+	<div
+		ref="root"
+		class="files-list-viewer"
+		:tabindex="selectable ? 0 : undefined"
+		@pointerdown="onPointerDown"
+		@keydown="onKeyDown">
 		<NcEmptyContent
 			v-if="emptyMessage !== '' && photosCount === 0 && !loading"
 			key="emptycontent"
@@ -17,9 +22,10 @@
 			</template>
 		</NcEmptyContent>
 
-		<TiledLayout :baseHeight="baseHeight" :sections="itemsBySections">
+		<TiledLayout ref="tiledLayout" :baseHeight="baseHeight" :sections="itemsBySections">
 			<template #default="{ tiledSections }">
 				<VirtualScrolling
+					ref="virtualScrolling"
 					:useWindow="useWindow"
 					:containerElement="containerElement"
 					:sections="tiledSections"
@@ -34,13 +40,15 @@
 									v-if="showPlaceholders"
 									class="files-list-viewer__placeholder"
 									:style="{ 'flex-basis': '100%', height: `${sectionHeaderHeight}px` }" />
-								<!-- Real file. -->
-								<slot
+								<!-- Wrapper carries height/sticky; slot attrs do not reach the header. -->
+								<div
 									v-else
-									:file="{ id: section.id }"
-									:isHeader="true"
 									class="files-list-viewer__section-header"
-									:style="{ 'flex-basis': '100%', height: `${sectionHeaderHeight}px` }" />
+									:style="{ 'flex-basis': '100%', height: `${sectionHeaderHeight}px` }">
+									<slot
+										:file="{ id: section.id }"
+										:isHeader="true" />
+								</div>
 							</template>
 
 							<ul>
@@ -54,6 +62,7 @@
 										v-for="item of row.items"
 										:key="item.key"
 										:class="{ 'last-tiled-rows': rowIndex === section.rows.length - 1 }"
+										:data-tile-id="showPlaceholders ? undefined : item.id"
 										:style="{ 'flex-basis': `${item.width - 1}px`, height: `${item.height}px` }">
 										<!-- Placeholder when initial loading -->
 										<div v-if="showPlaceholders" class="files-list-viewer__placeholder" />
@@ -70,21 +79,28 @@
 				</VirtualScrolling>
 			</template>
 		</TiledLayout>
+
+		<div
+			v-if="rectangle !== null"
+			class="files-list-viewer__selection-rectangle"
+			:style="{ left: `${rectangle.left}px`, top: `${rectangle.top}px`, width: `${rectangle.width}px`, height: `${rectangle.height}px` }" />
 	</div>
 </template>
 
 <script setup lang="ts">
 import type { File, Node } from '@nextcloud/files'
-import type { TiledItem } from '../services/TiledLayout.ts'
+import type { FileSelectRectangle } from '../composables/useFilesSelection.ts'
+import type { TiledItem, TiledSection } from '../services/TiledLayout.ts'
 import type { PhotoFile } from '../store/files.ts'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import ImageMultipleOutline from 'vue-material-design-icons/ImageMultipleOutline.vue'
 import TiledLayout from '../components/TiledLayout/TiledLayout.vue'
 import VirtualScrolling from '../components/VirtualScrolling.vue'
+import { tileBoxes, useRectangleSelection } from '../composables/useRectangleSelection.ts'
 import { fetchFile } from '../services/fileFetcher.ts'
 import { useFilesStore } from '../store/files.ts'
 import { useUserConfigStore } from '../store/userConfig.ts'
@@ -112,6 +128,10 @@ const props = withDefaults(defineProps<{
 	containerElement?: HTMLElement | null
 	// The useWindow props to forward to TileLayout.
 	useWindow?: boolean
+	// Whether files can be selected by drawing a rectangle over them and with Ctrl+A.
+	selectable?: boolean
+	// Whether files are selected, a drag on a tile then draws a rectangle too.
+	selectionActive?: boolean
 }>(), {
 	fileIds: undefined,
 	fileIdsBySection: undefined,
@@ -124,10 +144,14 @@ const props = withDefaults(defineProps<{
 	scrollToSection: '',
 	containerElement: null,
 	useWindow: false,
+	selectable: false,
+	selectionActive: false,
 })
 
 const emit = defineEmits<{
 	needContent: []
+	selectRectangle: [rectangle: FileSelectRectangle]
+	selectAll: []
 }>()
 
 defineSlots<{
@@ -191,6 +215,35 @@ const itemsBySections = computed<{ id: string, items: TiledItem[] }[]>(() => {
 
 const photosCount = computed<number>(() => itemsBySections.value.map(({ items }) => items.length).reduce((total, length) => total + length, 0))
 
+const root = useTemplateRef<HTMLDivElement>('root')
+const tiledLayout = useTemplateRef<{ tiledSections: TiledSection[] }>('tiledLayout')
+const virtualScrolling = useTemplateRef<{ scrollContainer: HTMLElement | Window }>('virtualScrolling')
+
+const tiles = computed(() => tileBoxes(tiledLayout.value?.tiledSections ?? [], props.sectionHeaderHeight))
+
+const { rectangle, onPointerDown } = useRectangleSelection({
+	root,
+	boxes: () => tiles.value,
+	scrollContainer: () => virtualScrolling.value?.scrollContainer ?? window,
+	enabled: () => props.selectable && !showPlaceholders.value,
+	selectionActive: () => props.selectionActive,
+	onSelect: (selectionRectangle) => emit('selectRectangle', selectionRectangle),
+})
+
+/**
+ * Selects every file with Ctrl+A or Cmd+A while the focus is in the grid.
+ *
+ * @param event - The pressed key
+ */
+function onKeyDown(event: KeyboardEvent): void {
+	if (!props.selectable || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'a') {
+		return
+	}
+
+	event.preventDefault()
+	emit('selectAll')
+}
+
 // Ask the parent for more content.
 function needContent(): void {
 	emit('needContent')
@@ -234,6 +287,10 @@ onUnmounted(() => {
 .files-list-viewer {
 	height: 100%;
 	position: relative;
+	outline: none;
+	// Sticky headers + tile hover z-index would otherwise nudge scroll anchoring
+	// and shift the whole grid under the pointer (see photo-tiles hover specs).
+	overflow-anchor: none;
 
 	// The empty state lies over the list, which still takes its place while it has nothing to show.
 	&__empty {
@@ -262,14 +319,27 @@ onUnmounted(() => {
 	}
 
 	&__section-header {
-		position: sticky;
-		top: 0;
-		z-index: 3;
+		// Height is set inline to sectionHeaderHeight so marquee hit-testing and
+		// VirtualScrolling stay aligned with the DOM. Sticky/z-index stay off here:
+		// enabling them on this wrapper shifted the whole grid when a tile took
+		// z-index on hover (photo-tiles "leaving the grid where it is").
+		box-sizing: border-box;
+		width: 100%;
+		overflow: hidden;
 		background: var(--color-main-background);
 	}
 
 	&__loader {
 		margin: 50px 0;
+	}
+
+	&__selection-rectangle {
+		position: absolute;
+		z-index: 4;
+		pointer-events: none;
+		border: 1px solid var(--color-primary-element);
+		border-radius: var(--border-radius-small);
+		background-color: color-mix(in srgb, var(--color-primary-element) 20%, transparent);
 	}
 }
 </style>
