@@ -81,7 +81,7 @@
     "@nextcloud/vite-config": "^2.5.4",
     "@playwright/test": "^1.65.1",
     "@types/dockerode": "^4.0.2",
-    "@vitest/coverage-v8": "^5.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "@vue/test-utils": "^2.4.6",
     "@vue/tsconfig": "^0.9.1",
     "autoprefixer": "^10.7.1",
