@@ -3,7 +3,6 @@
 fa21381862065dcbff382d319d601f37 block-merge-eol.yml
 df9c3ffbea41138d5e80b1a68b14087d block-merge-freeze.yml
 f6872b1c1bc4b11e1c8e3387032e9ea9 block-unconventional-commits.yml
-0266f2b4d477572048b481e3c6599435 command-compile.yml
 129cefc6ba485bafca3941aaa3ad7131 cypress.yml
 9dad14cb3593202357410f219a1e1e1d dependabot-approve-merge.yml
 0ff0efd6f3f30dba409986cfa0855be3 fixup.yml
@@ -27,4 +26,3 @@ b80caa55ba1b5c2e290781536246b098 sync-workflow-templates.yml
 abcb8206c3f6c5a9dc86cccf57846bfc update-nextcloud-ocp-approve-merge.yml
 3b926d34635c4641a7f4e0af584f5c4a update-nextcloud-ocp.yml
 2ff49b0d4dcd3ea8228967b1724f3784 update-stable-titles.yml
-09afbe83ba75ae9929eccb6e3b45d1a8 npm-build.yml
