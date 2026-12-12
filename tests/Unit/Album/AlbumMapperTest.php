@@ -12,15 +12,19 @@ use OCA\Photos\Album\AlbumFile;
 use OCA\Photos\Album\AlbumInfo;
 use OCA\Photos\Album\AlbumMapper;
 use OCA\Photos\Album\AlbumWithFiles;
+use OCA\Photos\AuditLog\Operation;
 use OCA\Photos\Filters\FiltersManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Constants;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IMimeTypeLoader;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IL10N;
+use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -40,6 +44,8 @@ class AlbumMapperTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private ISecureRandom&MockObject $secureRandom;
 	private FiltersManager&MockObject $filtersManager;
+	/** @var CriticalActionPerformedEvent[] */
+	private array $auditEvents = [];
 	private int $time = 100;
 
 	protected function setUp(): void {
@@ -55,6 +61,13 @@ class AlbumMapperTest extends TestCase {
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->filtersManager = $this->createMock(FiltersManager::class);
 		$this->timeFactory->method('getTime')->willReturnCallback(fn (): int => $this->time);
+		$this->auditEvents = [];
+		$eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$eventDispatcher->method('dispatchTyped')->willReturnCallback(function (object $event): void {
+			if ($event instanceof CriticalActionPerformedEvent) {
+				$this->auditEvents[] = $event;
+			}
+		});
 
 		if ($this->connection->getDatabaseProvider() === IDBConnection::PLATFORM_ORACLE) {
 			$this->markTestSkipped('Feature is broken on oracle');
@@ -69,6 +82,7 @@ class AlbumMapperTest extends TestCase {
 			$this->l10n,
 			$this->secureRandom,
 			$this->filtersManager,
+			$eventDispatcher,
 		);
 	}
 
@@ -84,6 +98,7 @@ class AlbumMapperTest extends TestCase {
 
 		$this->connection->getQueryBuilder()->delete('photos_albums')->executeStatement();
 		$this->connection->getQueryBuilder()->delete('photos_albums_files')->executeStatement();
+		$this->connection->getQueryBuilder()->delete('photos_albums_collabs')->executeStatement();
 
 		parent::tearDown();
 	}
@@ -155,6 +170,67 @@ class AlbumMapperTest extends TestCase {
 		$retrievedAlbums = $this->mapper->getForUser('user1');
 		usort($retrievedAlbums, fn (AlbumInfo $a, AlbumInfo $b): int => $a->getId() <=> $b->getId());
 		$this->assertEquals([$album2], $retrievedAlbums);
+	}
+
+	private function assertAuditEvent(Operation $operation, array $parameters, CriticalActionPerformedEvent $event): void {
+		$this->assertSame($operation->value, $event->getOperation());
+		$this->assertSame($parameters, $event->getParameters());
+	}
+
+	public function testCreateDeleteLogsAuditEvents(): void {
+		$album = $this->mapper->create('user1', 'album1');
+		$this->mapper->delete($album->getId());
+
+		$this->assertCount(2, $this->auditEvents);
+		$this->assertAuditEvent(Operation::AlbumCreated, ['albumId' => $album->getId(), 'albumName' => 'album1', 'owner' => 'user1'], $this->auditEvents[0]);
+		$this->assertAuditEvent(Operation::AlbumDeleted, ['albumId' => $album->getId(), 'albumName' => 'album1', 'owner' => 'user1'], $this->auditEvents[1]);
+	}
+
+	public function testAddRemoveFileLogsAuditEvents(): void {
+		$album = $this->mapper->create('user1', 'album1');
+		$fileId = $this->createFile('file1', 'image/jpeg');
+		$this->auditEvents = [];
+
+		$this->mapper->addFile($album->getId(), $fileId, 'user1');
+		$this->mapper->removeFile($album->getId(), $fileId);
+		$this->mapper->removeFile($album->getId(), $fileId);
+
+		$this->assertCount(2, $this->auditEvents);
+		$this->assertAuditEvent(Operation::AlbumFileAdded, ['fileId' => $fileId, 'fileOwner' => 'user1', 'albumId' => $album->getId()], $this->auditEvents[0]);
+		$this->assertAuditEvent(Operation::AlbumFileRemoved, ['fileId' => $fileId, 'albumId' => $album->getId()], $this->auditEvents[1]);
+	}
+
+	public function testSetCollaboratorsLogsAuditEventsWithoutLinkToken(): void {
+		$album = $this->mapper->create('user1', 'album1');
+		$this->userManager->method('get')->willReturn($this->createMock(IUser::class));
+		$this->l10n->method('t')->willReturnArgument(0);
+		$this->secureRandom->method('generate')->willReturn('secretlinktoken');
+		$this->auditEvents = [];
+
+		$this->mapper->setCollaborators($album->getId(), [
+			['id' => 'user2', 'type' => AlbumMapper::TYPE_USER],
+			['id' => '', 'type' => AlbumMapper::TYPE_LINK],
+		]);
+		$this->mapper->setCollaborators($album->getId(), []);
+
+		$this->assertCount(4, $this->auditEvents);
+		$this->assertAuditEvent(Operation::AlbumCollaboratorAdded, ['albumId' => $album->getId(), 'collaboratorType' => 'user', 'collaboratorId' => 'user2'], $this->auditEvents[0]);
+		$this->assertAuditEvent(Operation::AlbumCollaboratorAdded, ['albumId' => $album->getId(), 'collaboratorType' => 'public link', 'collaboratorId' => ''], $this->auditEvents[1]);
+		$removed = array_map(fn (CriticalActionPerformedEvent $event): array => $event->getParameters(), array_slice($this->auditEvents, 2));
+		$this->assertContains(['albumId' => $album->getId(), 'collaboratorType' => 'user', 'collaboratorId' => 'user2'], $removed);
+		$this->assertContains(['albumId' => $album->getId(), 'collaboratorType' => 'public link', 'collaboratorId' => ''], $removed);
+		$this->assertSame(Operation::AlbumCollaboratorRemoved->value, $this->auditEvents[2]->getOperation());
+		$this->assertSame(Operation::AlbumCollaboratorRemoved->value, $this->auditEvents[3]->getOperation());
+	}
+
+	public function testLeaveSharedAlbumLogsAuditEvent(): void {
+		$album = $this->mapper->create('user1', 'album1');
+		$this->auditEvents = [];
+
+		$this->mapper->leaveSharedAlbum('user2', $album->getId());
+
+		$this->assertCount(1, $this->auditEvents);
+		$this->assertAuditEvent(Operation::SharedAlbumLeft, ['userId' => 'user2', 'albumId' => $album->getId()], $this->auditEvents[0]);
 	}
 
 	public function testCreateRenameGet() {
