@@ -94,6 +94,12 @@ jobs:
       package-manager-version: ${{ steps.versions.outputs.package-manager-version }}
 
     steps:
+    # The tests pull this image when @nextcloud/e2e-test-server starts Nextcloud
+    - name: Download the Nextcloud image in the background
+      id: server-image
+      background: true
+      run: docker pull ghcr.io/nextcloud/continuous-integration-shallow-server:latest
+
     - name: Restore context
       id: cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -126,6 +132,9 @@ jobs:
 
     - name: Install Playwright browsers
       run: npm run playwright:install-ci --if-present
+
+    - name: Wait for the Nextcloud image
+      wait: server-image
 
     - name: Run Playwright tests
       run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
