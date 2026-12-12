@@ -22,6 +22,9 @@ use OCP\FilesMetadata\Event\MetadataLiveEvent;
 class PlaceMetadataProvider implements IEventListener {
 
 	public const METADATA_KEY = 'photos-place';
+	public const METADATA_KEY_COUNTRY = 'photos-place-country';
+	/** GeoNames id of the place, used as the place collection identity. */
+	public const METADATA_KEY_ID = 'photos-place-id';
 
 	public function __construct(
 		private readonly MediaPlaceManager $mediaPlaceManager,
@@ -45,11 +48,7 @@ class PlaceMetadataProvider implements IEventListener {
 		}
 
 		if ($event instanceof MetadataBackgroundEvent) {
-			$metadata = $event->getMetadata();
-			$place = $this->mediaPlaceManager->getPlaceForMetadata($metadata);
-			if ($place !== null) {
-				$metadata->setString(self::METADATA_KEY, $place, true);
-			}
+			$this->mediaPlaceManager->setPlaceForMetadata($event->getMetadata());
 		}
 	}
 }

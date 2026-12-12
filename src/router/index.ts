@@ -152,11 +152,11 @@ export const router = createRouter({
 			name: 'places',
 		},
 		{
-			path: '/places/:placeName(.+)',
+			path: '/places/:placeId(.+)',
 			component: PlaceContent,
 			name: 'placesContent',
 			props: (route) => ({
-				placeName: route.params.placeName,
+				placeId: route.params.placeId,
 			}),
 		},
 		{

@@ -9,6 +9,7 @@ registerDavProperty('nc:metadata-photos-exif')
 registerDavProperty('nc:metadata-photos-ifd0')
 registerDavProperty('nc:metadata-photos-gps')
 registerDavProperty('nc:metadata-photos-place')
+registerDavProperty('nc:metadata-photos-place-id')
 
 // Init Photos tab component
 // let PhotosTabView = null

@@ -17,6 +17,20 @@
 		<!-- No collections -->
 		<slot v-if="noCollection && !loading" name="emptyCollectionsList" class="collections__empty" />
 
+		<!-- Grouped list -->
+		<div v-else-if="!noCollection && groups?.length" class="collections__groups">
+			<section v-for="group in groups" :key="group.key" class="collections__group">
+				<h2 class="collections__group-title">
+					{{ group.title }}
+				</h2>
+				<ul class="collections__list collections__list--grouped">
+					<li v-for="collection in group.collections" :key="collection.basename" :data-cy-collections-list-collection="collection.basename">
+						<slot :collection="collection" />
+					</li>
+				</ul>
+			</section>
+		</div>
+
 		<!-- List -->
 		<ul v-else-if="!noCollection" class="collections__list">
 			<li v-for="collection in collections" :key="collection.basename" :data-cy-collections-list-collection="collection.basename">
@@ -36,9 +50,12 @@ import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue
 
 const props = withDefaults(defineProps<{
 	collections: Record<string, T>
+	/** Sections to show the collections in, instead of a single list. */
+	groups?: { key: string, title: string, collections: T[] }[]
 	loading?: boolean
 	error?: Error | number | null
 }>(), {
+	groups: undefined,
 	loading: false,
 	error: null,
 })
@@ -70,6 +87,27 @@ const noCollection = computed(() => Object.keys(props.collections).length === 0)
 		overflow-y: auto;
 
 		@include grid.grid;
+
+		&--grouped {
+			height: auto;
+			padding: 0;
+			overflow: visible;
+		}
+	}
+
+	&__groups {
+		flex-grow: 1;
+		height: calc(100% - 60px);
+		padding: var(--collections-gap) var(--collections-padding) calc(var(--default-grid-baseline) * 8);
+		overflow-y: auto;
+	}
+
+	&__group-title {
+		@include grid.section-title;
+
+		&:not(:first-child) {
+			margin-top: calc(var(--default-grid-baseline) * 4);
+		}
 	}
 }
 </style>

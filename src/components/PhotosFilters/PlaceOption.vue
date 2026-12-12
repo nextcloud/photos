@@ -10,7 +10,7 @@
 			<img :src="placeImageSource" class="place__preview">
 		</template>
 		<template #default>
-			{{ value }}
+			{{ placeLabel }}
 		</template>
 	</NcChip>
 </template>
@@ -22,10 +22,11 @@ import { generateUrl } from '@nextcloud/router'
 import { computed } from 'vue'
 import NcChip from '@nextcloud/vue/components/NcChip'
 import { useFetchCollections } from '../../composables/useFetchCollections.ts'
-import { placesPrefix } from '../../store/places.ts'
-import { usePlacesStore } from '../../store/places.ts'
+import { placesExtraProps, placesPrefix, usePlacesStore } from '../../store/places.ts'
+import { formatPlaceName, getPlaceDisplayName } from '../../utils/placeCountry.ts'
 
 const props = defineProps<{
+	/** GeoNames id of the selected place. */
 	value: PlacesValueType
 }>()
 
@@ -34,18 +35,25 @@ const emit = defineEmits(['deselect'])
 const placesStore = usePlacesStore()
 const { fetchCollections } = useFetchCollections()
 
-const placeImageSource = computed<string>(() => {
-	const place = placesStore.getPlace(props.value)
+const place = computed(() => placesStore.getPlace(props.value))
 
-	if (!place) {
+const placeLabel = computed(() => {
+	if (place.value === null) {
+		return props.value
+	}
+	return formatPlaceName(getPlaceDisplayName(place.value), place.value.attributes['place-country'])
+})
+
+const placeImageSource = computed<string>(() => {
+	if (place.value === null) {
 		return ''
 	}
 
-	return generateUrl(`/apps/photos/api/v1/preview/${place.attributes['last-photo']}?x=${64}&y=${64}`)
+	return generateUrl(`/apps/photos/api/v1/preview/${place.value.attributes['last-photo']}?x=${64}&y=${64}`)
 })
 
 if (Object.values(placesStore.places).length === 0) {
-	fetchCollections(placesPrefix)
+	fetchCollections(placesPrefix, placesExtraProps)
 }
 
 </script>
