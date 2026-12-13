@@ -22,6 +22,13 @@ export default createAppConfig({
 		additionalDirectories: ['css'],
 	},
 	config: {
+		resolve: {
+			alias: {
+				// vue-demi picks its Vue 2 build in a postinstall script, which
+				// npmbuildbot skips (npm ci --ignore-scripts)
+				'vue-demi': join(__dirname, 'node_modules', 'vue-demi', 'lib', 'v2.7', 'index.mjs'),
+			},
+		},
 		build: {
 			rollupOptions: {
 				output: {
