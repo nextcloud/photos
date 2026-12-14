@@ -95,7 +95,7 @@ const emit = defineEmits<{
 	(event: 'close'): void
 }>()
 
-// Leaflet is heavy and only ever needed once this dialog is open.
+// MapLibre is heavy and only ever needed once this dialog is open.
 const LocationMap = defineAsyncComponent(() => import('./LocationMap.vue'))
 
 const filesStore = useFilesStore()

@@ -29,7 +29,10 @@ class CSPListener implements IEventListener {
 		}
 
 		$csp = new ContentSecurityPolicy();
-		$csp->addAllowedImageDomain('https://*.tile.openstreetmap.org');
+		// MapLibre fetches the OpenFreeMap style, vector tiles, glyphs and sprites.
+		$csp->addAllowedConnectDomain('https://tiles.openfreemap.org');
+		$csp->addAllowedImageDomain('https://tiles.openfreemap.org');
+		$csp->addAllowedFontDomain('https://tiles.openfreemap.org');
 		$event->addPolicy($csp);
 	}
 }

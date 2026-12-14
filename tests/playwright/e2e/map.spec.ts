@@ -18,15 +18,14 @@ test.describe('The map of a library', () => {
 		await expect(map.markers()).toHaveCount(MEDIA_COUNT)
 	})
 
-	test('asks the tile server for its tiles with a referrer', async ({ photosApp }) => {
+	test('loads the OpenFreeMap basemap', async ({ page, photosApp }) => {
 		const { map } = photosApp
 
+		const styleRequest = page.waitForRequest(/tiles\.openfreemap\.org\/styles\/liberty/)
 		await map.open()
+		await styleRequest
 
-		// Nextcloud answers with `Referrer-Policy: no-referrer` and the tile server
-		// turns a request carrying no referrer down, so the tiles have to override
-		// the policy of the page they are drawn on.
-		await expect(map.tiles().first()).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
+		await expect(map.canvas()).toBeVisible()
 	})
 
 	test('opens a photo through its marker', async ({ photosApp }) => {

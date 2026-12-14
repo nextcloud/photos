@@ -46,3 +46,9 @@ path = ["img/app.svg", "img/photos.svg", "img/yourphotos.svg", "src/assets/image
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2018-2024 Google LLC"
 SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["js/maplibre-gl-worker-*.js", "js/maplibre-gl-worker-*.js.map"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2023 MapLibre contributors", "2020 Mapbox"]
+SPDX-License-Identifier = "BSD-3-Clause"
