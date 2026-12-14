@@ -31,11 +31,11 @@ export class PhotoMetadataDialog {
 
 	/** The map the position of the photo is shown on. */
 	public map(): Locator {
-		return this.dialog().locator('.leaflet-container')
+		return this.dialog().locator('.maplibregl-map')
 	}
 
 	/** The label of the marker on the map, which names the place. */
 	public mapMarkerLabel(): Locator {
-		return this.dialog().locator('.leaflet-tooltip')
+		return this.dialog().locator('.photos-location-marker__label')
 	}
 }

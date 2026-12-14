@@ -43,12 +43,14 @@ import type { PhotoFile } from '../store/files.ts'
 
 import { formatFileSize } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
-import { defineComponent } from 'vue'
+import { defineAsyncComponent, defineComponent } from 'vue'
 import CalendarOutline from 'vue-material-design-icons/CalendarOutline.vue'
 import CameraIris from 'vue-material-design-icons/CameraIris.vue'
 import MapMarkerOutline from 'vue-material-design-icons/MapMarkerOutline.vue'
-import LocationMap from '../components/LocationMap.vue'
 import { formatDate, formatTime } from '../utils/dateUtils.ts'
+
+// MapLibre is heavy and only needed when a photo carries a location.
+const LocationMap = defineAsyncComponent(() => import('../components/LocationMap.vue'))
 
 type SideBarFile = PhotoFile & {
 	attributes: {
@@ -72,13 +74,6 @@ export default defineComponent({
 	data() {
 		return {
 			fileInfo: null as SideBarFile | null,
-			url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-			// The zoom level of the map in the messages list
-			previewZoom: 13,
-			// The zoom level of the map in the new openstreetmap tab upon
-			// Opening the link
-			linkZoom: 18,
-			attribution: '&copy; <a href="http://osm.org/copyright">OpenStreetMap</a> contributors',
 		}
 	},
 

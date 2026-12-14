@@ -42,22 +42,22 @@ export class MapPage {
 
 	/** The map itself, which carries no accessible name of its own. */
 	public map(): Locator {
-		return this.page.locator('.leaflet-container')
+		return this.page.locator('.maplibregl-map')
 	}
 
-	/** The tiles the map is drawn out of, which Leaflet marks with its own class. */
-	public tiles(): Locator {
-		return this.map().locator('img.leaflet-tile')
+	/** The canvas MapLibre draws the basemap into. */
+	public canvas(): Locator {
+		return this.map().locator('canvas.maplibregl-canvas')
 	}
 
 	/** The markers of the photos, which the map labels with their file name. */
 	public markers(): Locator {
-		return this.map().locator('.leaflet-marker-icon')
+		return this.map().locator('.photos-map-marker')
 	}
 
 	/**
-	 * The marker of one photo. Leaflet renders a marker as an image with the label
-	 * it was given as its title, which is the only handle it offers.
+	 * The marker of one photo. MapLibre markers carry the file name as their
+	 * title, which is the handle the map offers for picking one out.
 	 *
 	 * @param name - Name of the photo file
 	 */
