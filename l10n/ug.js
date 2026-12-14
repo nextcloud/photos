@@ -72,6 +72,7 @@ OC.L10N.register(
     "Filename" : "ھۆججەت ئىسمى",
     "Location" : "ئورنى",
     "Remove location" : "ئورۇننى ئۆچۈرۈڭ",
+    "{position} of {count}" : "{position}/{count}",
     "Create new tag" : "يېڭى خەتكۈچ قۇر",
     "Add" : "قوش",
     "Select a custom date range" : "ئىختىيارى چېسلا دائىرىسىنى تاللاڭ",
