@@ -27,6 +27,7 @@ import type { TiledItem, TiledSection, TiledSectionRow } from '../services/Tiled
 
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { logger } from '../services/logger.ts'
+import { sectionAtOffset, sectionTop } from '../utils/sectionPosition.ts'
 
 export type VisibleRow<I extends TiledItem = TiledItem> = TiledSectionRow<I> & {
 	distance: number // The distance from the visible viewport
@@ -43,18 +44,24 @@ const props = withDefaults(defineProps<{
 	headerHeight?: number
 	renderDistance?: number
 	bottomBufferRatio?: number
-	scrollToKey?: string
+	// Height of the content stuck to the top of the scroll container, which
+	// hides the top of the rows scrolled under it.
+	topInset?: number
 }>(), {
 	containerElement: null,
 	useWindow: false,
 	headerHeight: 75,
 	renderDistance: 0.5,
 	bottomBufferRatio: 2,
-	scrollToKey: '',
+	topInset: 0,
 })
 
 const emit = defineEmits<{
 	needContent: []
+	// The section at the top of the viewport changed. While `scrollToSection`
+	// scrolls, the requested section, until the scroll ends or the user
+	// scrolls. A section the list cannot scroll to the top stays reported.
+	currentSection: [key: string]
 }>()
 
 defineSlots<{
@@ -62,15 +69,29 @@ defineSlots<{
 	loader(): unknown
 }>()
 
+defineExpose({ scrollToSection })
+
 const container = useTemplateRef<HTMLDivElement>('container')
 const rowsContainer = useTemplateRef<HTMLDivElement>('rowsContainer')
 
+// Distance, in pixels, within which a scroll has reached its target.
+const SCROLL_TOLERANCE = 2
+// Without the `scrollend` event, time without scroll events after which a
+// scroll to a section counts as ended.
+const SCROLL_END_FALLBACK_DELAY = 500
+const supportsScrollEnd = 'onscrollend' in window
+
 const scrollPosition = ref(0)
+// Distance from the top of the scrolled content to the rows container.
+const rowsOffset = ref(0)
 const containerHeight = ref(0)
 const rowsContainerHeight = ref(0)
 let resizeObserver: ResizeObserver | null = null
 let rowIdToKeyMap: Record<string, string> = {}
 let onScrollHandle: number | null = null
+// Scroll started by `scrollToSection` that has not ended yet.
+let pendingScroll: { key: string, top: number } | null = null
+let scrollEndFallbackTimeout: number | null = null
 
 const visibleSections = computed<VisibleSection<I>[]>(() => {
 	logger.debug('[VirtualScrolling] Computing visible section', { sections: props.sections })
@@ -226,42 +247,139 @@ watch(visibleSections, () => {
 	}
 })
 
-watch(() => props.scrollToKey, (key) => {
-	if (!props.sections.some((section) => section.key === key)) {
+const currentSectionKey = computed<string>(() => sectionKeyAt(scrollPosition.value))
+
+watch(currentSectionKey, (key) => {
+	if (pendingScroll === null) {
+		emit('currentSection', key)
+	}
+})
+
+watch([() => props.sections, () => props.topInset], updateRowsOffset, { flush: 'post' })
+
+/**
+ * Key of the first section visible below the top inset.
+ *
+ * @param scrollTop - Scroll position of the scroll container
+ */
+function sectionKeyAt(scrollTop: number): string {
+	return sectionAtOffset(props.sections, props.headerHeight, scrollTop - rowsOffset.value + props.topInset)
+}
+
+/**
+ * Smoothly scroll the header of a section to the top of the viewport, also
+ * when it is already the requested section. Does nothing for a section that
+ * is not laid out.
+ *
+ * @param key - Key of the section
+ */
+function scrollToSection(key: string): void {
+	const top = sectionTop(props.sections, props.headerHeight, key)
+	if (top === null) {
 		return
 	}
 
-	let currentRowTopDistanceFromTop = 0
-
-	for (const section of props.sections) {
-		if (section.key !== key) {
-			currentRowTopDistanceFromTop += props.headerHeight + section.height
-			continue
-		}
-
-		break
+	const target = Math.max(0, Math.min(rowsContainerOffset() + top - props.topInset, maxScrollTop()))
+	emit('currentSection', key)
+	if (Math.abs(currentScrollTop() - target) <= SCROLL_TOLERANCE) {
+		endPendingScroll()
+		return
 	}
 
-	// Section offsets are relative to the rows container, which is not
-	// necessarily at the top of the scroll container - the timeline
-	// renders its own header above the grid.
-	const rowsContainerElement = rowsContainer.value as HTMLElement
-	const containerTop = props.useWindow ? 0 : (scrollContainer.value as HTMLElement).getBoundingClientRect().top
-	const scrollTop = props.useWindow ? window.scrollY : (scrollContainer.value as HTMLElement).scrollTop
-	const top = scrollTop + rowsContainerElement.getBoundingClientRect().top - containerTop + currentRowTopDistanceFromTop
+	pendingScroll = { key, top: target }
+	logger.debug('[VirtualScrolling] Scrolling to', { top: target })
+	scrollContainer.value.scrollTo({ top: target, behavior: 'smooth' })
+	if (!supportsScrollEnd) {
+		restartScrollEndFallback()
+	}
+}
 
-	logger.debug('[VirtualScrolling] Scrolling to', { top })
-	scrollContainer.value.scrollTo({ top, behavior: 'smooth' })
-})
+/**
+ * Stop reporting the section of a scroll started by `scrollToSection`.
+ */
+function endPendingScroll(): void {
+	pendingScroll = null
+	if (scrollEndFallbackTimeout !== null) {
+		clearTimeout(scrollEndFallbackTimeout)
+		scrollEndFallbackTimeout = null
+	}
+}
+
+/**
+ * Report the section at the top again once a scroll to a section ended short
+ * of its target, like when the user took over.
+ */
+function onScrollEnd(): void {
+	if (pendingScroll === null) {
+		return
+	}
+
+	const reachedTarget = Math.abs(currentScrollTop() - pendingScroll.top) <= SCROLL_TOLERANCE
+	endPendingScroll()
+	if (!reachedTarget) {
+		emit('currentSection', sectionKeyAt(currentScrollTop()))
+	}
+}
+
+/**
+ * Hand the reported section back to the scroll position as soon as the user
+ * scrolls during a scroll to a section.
+ */
+function onUserScroll(): void {
+	if (pendingScroll === null) {
+		return
+	}
+
+	endPendingScroll()
+	emit('currentSection', sectionKeyAt(currentScrollTop()))
+}
+
+function restartScrollEndFallback(): void {
+	if (scrollEndFallbackTimeout !== null) {
+		clearTimeout(scrollEndFallbackTimeout)
+	}
+	scrollEndFallbackTimeout = window.setTimeout(onScrollEnd, SCROLL_END_FALLBACK_DELAY)
+}
+
+function currentScrollTop(): number {
+	return props.useWindow ? window.scrollY : (scrollContainer.value as HTMLElement).scrollTop
+}
+
+function maxScrollTop(): number {
+	if (props.useWindow) {
+		return document.documentElement.scrollHeight - window.innerHeight
+	}
+	const element = scrollContainer.value as HTMLElement
+	return element.scrollHeight - element.clientHeight
+}
+
+/**
+ * Section offsets are relative to the rows container, which is not
+ * necessarily at the top of the scroll container - the timeline renders its
+ * own header above the grid.
+ */
+function rowsContainerOffset(): number {
+	if (rowsContainer.value === null) {
+		return 0
+	}
+
+	const containerTop = props.useWindow ? 0 : (scrollContainer.value as HTMLElement).getBoundingClientRect().top
+	return currentScrollTop() + rowsContainer.value.getBoundingClientRect().top - containerTop
+}
+
+function updateRowsOffset(): void {
+	rowsOffset.value = rowsContainerOffset()
+}
 
 function updateScrollPosition() {
+	if (pendingScroll !== null && !supportsScrollEnd) {
+		restartScrollEndFallback()
+	}
+
 	onScrollHandle ??= requestAnimationFrame(() => {
 		onScrollHandle = null
-		if (props.useWindow) {
-			scrollPosition.value = (scrollContainer.value as Window).scrollY
-		} else {
-			scrollPosition.value = (scrollContainer.value as HTMLElement).scrollTop
-		}
+		updateRowsOffset()
+		scrollPosition.value = currentScrollTop()
 	})
 }
 
@@ -280,6 +398,7 @@ onMounted(() => {
 				rowsContainerHeight.value = cr.height
 			}
 		}
+		updateRowsOffset()
 	})
 
 	if (props.useWindow) {
@@ -291,6 +410,10 @@ onMounted(() => {
 
 	resizeObserver.observe(rowsContainer.value as Element)
 	scrollContainer.value?.addEventListener('scroll', updateScrollPosition, { passive: true })
+	scrollContainer.value?.addEventListener('scrollend', onScrollEnd, { passive: true })
+	scrollContainer.value?.addEventListener('wheel', onUserScroll, { passive: true })
+	scrollContainer.value?.addEventListener('touchstart', onUserScroll, { passive: true })
+	updateRowsOffset()
 })
 
 onBeforeUnmount(() => {
@@ -298,8 +421,17 @@ onBeforeUnmount(() => {
 		window.removeEventListener('resize', updateContainerSize)
 	}
 
+	if (onScrollHandle !== null) {
+		cancelAnimationFrame(onScrollHandle)
+		onScrollHandle = null
+	}
+	endPendingScroll()
+
 	resizeObserver?.disconnect()
 	scrollContainer.value?.removeEventListener('scroll', updateScrollPosition)
+	scrollContainer.value?.removeEventListener('scrollend', onScrollEnd)
+	scrollContainer.value?.removeEventListener('wheel', onUserScroll)
+	scrollContainer.value?.removeEventListener('touchstart', onUserScroll)
 })
 </script>
 

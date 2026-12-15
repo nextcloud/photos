@@ -20,12 +20,14 @@
 		<TiledLayout :baseHeight="baseHeight" :sections="itemsBySections">
 			<template #default="{ tiledSections }">
 				<VirtualScrolling
+					ref="virtualScrolling"
 					:useWindow="useWindow"
 					:containerElement="containerElement"
 					:sections="tiledSections"
-					:scrollToKey="scrollToSection"
 					:headerHeight="sectionHeaderHeight"
-					@needContent="needContent">
+					:topInset="topInset"
+					@needContent="needContent"
+					@currentSection="onCurrentSection">
 					<template #default="{ visibleSections }">
 						<div v-for="section of visibleSections" :key="section.id">
 							<template v-if="section.id !== ''">
@@ -79,7 +81,7 @@ import type { TiledItem } from '../services/TiledLayout.ts'
 import type { PhotoFile } from '../store/files.ts'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import ImageMultipleOutline from 'vue-material-design-icons/ImageMultipleOutline.vue'
@@ -106,12 +108,12 @@ const props = withDefaults(defineProps<{
 	baseHeight?: number
 	// The height to use for section headers.
 	sectionHeaderHeight?: number
-	// Instruct VirtualScrolling to scroll to the given section id.
-	scrollToSection?: string
 	// The containerElement props to forward to TileLayout.
 	containerElement?: HTMLElement | null
 	// The useWindow props to forward to TileLayout.
 	useWindow?: boolean
+	// Height of the content stuck to the top of the scroll container.
+	topInset?: number
 }>(), {
 	fileIds: undefined,
 	fileIdsBySection: undefined,
@@ -121,13 +123,15 @@ const props = withDefaults(defineProps<{
 	emptyDescription: '',
 	baseHeight: 200,
 	sectionHeaderHeight: 75,
-	scrollToSection: '',
 	containerElement: null,
 	useWindow: false,
+	topInset: 0,
 })
 
 const emit = defineEmits<{
 	needContent: []
+	// The section at the top of the viewport changed.
+	currentSection: [sectionId: string]
 }>()
 
 defineSlots<{
@@ -135,8 +139,12 @@ defineSlots<{
 	default(props: { file: Pick<TiledItem, 'id'>, isHeader?: boolean }): unknown
 }>()
 
+defineExpose({ scrollToSection })
+
 const filesStore = useFilesStore()
 const userConfigStore = useUserConfigStore()
+
+const virtualScrolling = useTemplateRef<{ scrollToSection: (key: string) => void }>('virtualScrolling')
 
 const files = computed<Record<string, PhotoFile>>(() => filesStore.files)
 
@@ -194,6 +202,26 @@ const photosCount = computed<number>(() => itemsBySections.value.map(({ items })
 // Ask the parent for more content.
 function needContent(): void {
 	emit('needContent')
+}
+
+/**
+ * Smoothly scroll a section to the top of the list. The section is reported
+ * through `currentSection` when the list scrolls to it.
+ *
+ * @param sectionId - Id of the section
+ */
+function scrollToSection(sectionId: string): void {
+	virtualScrolling.value?.scrollToSection(sectionId)
+}
+
+/**
+ * @param sectionId - Id of the section at the top of the viewport
+ */
+function onCurrentSection(sectionId: string): void {
+	// The loading placeholders are not sections of the parent.
+	if (props.sections?.includes(sectionId)) {
+		emit('currentSection', sectionId)
+	}
 }
 
 function mapFileToItem(fileId: string): TiledItem {

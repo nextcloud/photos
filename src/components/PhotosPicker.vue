@@ -15,12 +15,13 @@
 			<!-- Mobile view -->
 			<NcSelect
 				v-if="isCollapsed"
-				v-model="targetMonth"
+				:modelValue="shownMonth"
 				:aria-label-listbox="t('photos', 'Dates')"
 				class="photos-picker__navigation__month-select"
 				:clearable="false"
 				:inputLabel="t('photos', 'Jump to specific date in list')"
-				:options="monthsList">
+				:options="monthsList"
+				@update:modelValue="jumpToMonth">
 				<template #selected-option="{ label }">
 					{{ dateMonthAndYear(label) }}
 				</template>
@@ -36,9 +37,9 @@
 					:key="month"
 					class="photos-picker__navigation__month">
 					<NcButton
-						:variant="targetMonth === month ? 'secondary' : 'tertiary'"
+						:variant="shownMonth === month ? 'secondary' : 'tertiary'"
 						:aria-label="t('photos', 'Jump to {date}', { date: dateMonthAndYear(month) })"
-						@click="targetMonth = month">
+						@click="jumpToMonth(month)">
 						{{ dateMonthAndYear(month) }}
 					</NcButton>
 				</li>
@@ -71,6 +72,7 @@
 		</template>
 
 		<FilesListViewer
+			ref="fileList"
 			class="photos-picker__file-list"
 			:class="{ 'photos-picker__file-list--placeholder': monthsList.length === 0 }"
 			:fileIdsBySection="fileIdsByMonth"
@@ -79,8 +81,8 @@
 			:loading="loadingFiles"
 			:baseHeight="100"
 			:sectionHeaderHeight="50"
-			:scrollToSection="targetMonth"
 			@needContent="getFiles"
+			@currentSection="(month) => currentMonth = month"
 			@focusout="onFocusOut">
 			<template #default="{ file, isHeader }">
 				<h3
@@ -108,7 +110,7 @@ import type { File, Node } from '@nextcloud/files'
 import { getCurrentUser } from '@nextcloud/auth'
 import { t } from '@nextcloud/l10n'
 import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -165,7 +167,10 @@ const { abortSignal } = useAbortController()
 const { fetchFiles, fetchedFileIds, loadingFiles } = useFetchFiles()
 const { selection, selectedFileIds, onFileSelectToggle, resetSelection } = useFilesSelection()
 
-const targetMonth = ref<string>()
+const fileList = useTemplateRef<InstanceType<typeof FilesListViewer>>('fileList')
+// Month section at the top of the list, or the one picked in the navigation
+// while the list scrolls to it.
+const currentMonth = ref('')
 const currentUser = getCurrentUser()?.uid
 
 const files = computed(() => filesStore.files)
@@ -173,11 +178,18 @@ const photosLocationFolder = computed(() => userConfigStore.photosLocationFolder
 
 const { fileIdsByMonth, monthsList } = useFilesByMonth(fetchedFileIds, files)
 
-watch(monthsList, (value) => {
-	if (targetMonth.value === undefined) {
-		targetMonth.value = value[0]
-	}
-})
+// The month highlighted in the navigation: the newest one while the list has
+// not reported a month.
+const shownMonth = computed<string>(() => monthsList.value.includes(currentMonth.value)
+	? currentMonth.value
+	: monthsList.value[0] ?? '')
+
+/**
+ * @param month - Month section to scroll to
+ */
+function jumpToMonth(month: string) {
+	fileList.value?.scrollToSection(month)
+}
 
 /**
  * List the nodes of the photos folder, so the picker can spot conflicts.
