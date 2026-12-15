@@ -6,7 +6,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { expect } from '@playwright/test'
-import { expectStored, waitForDavRequest } from '../utils/requests.ts'
+import { expectStored, SYSTEMTAGS_ENDPOINT, TAG_ASSIGNMENT_ENDPOINT, waitForDavRequest } from '../utils/requests.ts'
 import { AlbumPickerDialog } from './AlbumPickerDialog.ts'
 import { PhotoMetadataDialog } from './PhotoMetadataDialog.ts'
 import { PhotoMetadataEditDialog } from './PhotoMetadataEditDialog.ts'
@@ -97,7 +97,13 @@ export class PhotoActionsMenu {
 
 	/** Open the dialog managing the tags of the photo. */
 	public async manageTags(): Promise<PhotoTagsDialog> {
+		// The dialog only shows its tags once both of them are read, and those
+		// requests can queue behind the previews of the grid behind it - which a
+		// fresh account has the server generate, taking seconds each.
+		const allTags = waitForDavRequest(this.page, 'PROPFIND', SYSTEMTAGS_ENDPOINT)
+		const photoTags = waitForDavRequest(this.page, 'PROPFIND', TAG_ASSIGNMENT_ENDPOINT)
 		await this.openDialog('Manage tags')
+		await Promise.all([allTags, photoTags])
 
 		const dialog = new PhotoTagsDialog(this.page)
 		await dialog.waitForLoaded()
