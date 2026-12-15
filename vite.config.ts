@@ -36,6 +36,11 @@ export default createAppConfig({
 						if (id.includes('vue-material-design-icon')) {
 							return 'icons'
 						}
+						// A chunk of its own with a stable name, which REUSE.toml
+						// annotates with the licenses bundled inside maplibre-gl.
+						if (id.includes('/node_modules/maplibre-gl/') && !id.endsWith('.css')) {
+							return 'maplibre-gl'
+						}
 					},
 				},
 			},
