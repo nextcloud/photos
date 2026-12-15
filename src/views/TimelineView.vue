@@ -28,6 +28,7 @@
 	<div v-else class="timeline">
 		<!-- Header -->
 		<HeaderNavigation
+			ref="headerNavigation"
 			key="navigation"
 			path="/"
 			:title="rootTitle"
@@ -171,6 +172,7 @@
 		</HeaderNavigation>
 
 		<FilesListViewer
+			ref="fileList"
 			:containerElement="appContent"
 			class="timeline__file-list"
 			:class="{ 'timeline__file-list--with-scrubber': monthsList.length > 1 }"
@@ -178,10 +180,11 @@
 			:sections="monthsList"
 			:loading="loadingFiles"
 			:baseHeight="tileBaseHeight"
+			:topInset="headerHeight"
 			:emptyMessage="emptyState.name"
 			:emptyDescription="emptyState.description"
-			:scrollToSection="scrubberTarget"
-			@needContent="getContent">
+			@needContent="getContent"
+			@currentSection="(month) => currentMonth = month">
 			<template v-if="onlyFavorites" #emptyIcon>
 				<StarOutline />
 			</template>
@@ -210,7 +213,7 @@
 		<DateScrubber
 			:months="monthsList"
 			:monthCounts="monthCounts"
-			:currentMonth="scrubberTarget || monthsList[0]"
+			:currentMonth="scrubberMonth"
 			@jump="onScrubberJump" />
 
 		<NcModal
@@ -322,13 +325,18 @@ const { fetchFiles, resetFetchFilesState, fetchedFileIds, loadingFiles, errorFet
 const { selection, selectedFileIds, onUncheckFiles, resetSelection } = useFilesSelection()
 
 const newAlbumButton = useTemplateRef<InstanceType<typeof NcButton>>('newAlbumButton')
+const fileList = useTemplateRef<InstanceType<typeof FilesListViewer>>('fileList')
+const headerNavigation = useTemplateRef<InstanceType<typeof HeaderNavigation>>('headerNavigation')
+// Height of the header, which stays stuck above the grid while it scrolls.
+const headerHeight = ref(0)
+let headerObserver: ResizeObserver | undefined
 
 const showAlbumCreationForm = ref(false)
 const showAlbumPicker = ref(false)
 const appContent = document.getElementById('app-content-vue')
-// Month section the user picked in the DateScrubber, forwarded to
-// FilesListViewer's `scrollToSection`. Empty means no override.
-const scrubberTarget = ref('')
+// Month section at the top of the grid, or the one picked in the
+// DateScrubber while the grid scrolls to it.
+const currentMonth = ref('')
 
 const files = computed(() => filesStore.files)
 
@@ -352,6 +360,12 @@ const monthCounts = computed<Record<string, number>>(() => {
 	const entries = Object.entries(fileIdsByMonthUngrouped.value)
 	return Object.fromEntries(entries.map(([month, fileIds]) => [month, fileIds.length]))
 })
+
+// The month the thumb of the scrubber sits on: the newest one while the grid
+// has not reported a month, or after the reported month was unloaded.
+const scrubberMonth = computed<string>(() => monthsList.value.includes(currentMonth.value)
+	? currentMonth.value
+	: monthsList.value[0] ?? '')
 
 const createAlbumButtonLabel = computed(() => {
 	if (Object.values(selectedFilters.value).some((values) => values.length > 0)) {
@@ -383,11 +397,23 @@ function getContent() {
 	})
 }
 
-// FilesListViewer scrolls on its `scrollToSection` prop, so stashing
-// the month is all there is to do.
 function onScrubberJump(month: string) {
-	scrubberTarget.value = month
+	fileList.value?.scrollToSection(month)
 }
+
+/**
+ * Measure the header, and keep measuring it while it is rendered.
+ *
+ * @param element - The header, undefined while it is not rendered
+ */
+function observeHeader(element: HTMLElement | undefined) {
+	headerObserver?.disconnect()
+	if (element !== undefined) {
+		headerObserver?.observe(element)
+	}
+}
+
+watch(() => headerNavigation.value?.$el as HTMLElement | undefined, observeHeader)
 
 // Selecting the tile of a run selects every photo of it: the photos folded
 // into it have no tile of their own to be picked from, and favoriting,
@@ -471,10 +497,15 @@ onBeforeRouteLeave(() => {
 
 onMounted(() => {
 	subscribe(configChangedEvent, handleUserConfigChange)
+	headerObserver = new ResizeObserver(([entry]) => {
+		headerHeight.value = entry.target.getBoundingClientRect().height
+	})
+	observeHeader(headerNavigation.value?.$el)
 })
 
 onUnmounted(() => {
 	unsubscribe(configChangedEvent, handleUserConfigChange)
+	headerObserver?.disconnect()
 })
 </script>
 
