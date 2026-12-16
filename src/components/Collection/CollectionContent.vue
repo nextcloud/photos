@@ -25,6 +25,7 @@
 			name="header"
 			:selectedFileIds="selectedFileIds"
 			:resetSelection="resetSelection"
+			:selectAll="selectAll"
 			:startSlideshow="startSlideshow" />
 
 		<!-- No content -->
@@ -37,7 +38,11 @@
 			class="collection__media"
 			:fileIds="sortedCollectionFileIds"
 			:baseHeight="isMobile ? 120 : 200"
-			:loading="loading">
+			:loading="loading"
+			:selectable="allowSelection"
+			:selectionActive="selectedFileIds.length > 0"
+			@selectRectangle="onFileSelectRectangle"
+			@selectAll="selectAll">
 			<template #default="{ file }">
 				<FileComponent
 					:file="files[file.id]"
@@ -86,13 +91,13 @@ const props = withDefaults(defineProps<{
 const isMobile = useIsMobile()
 const collectionsStore = useCollectionsStore()
 const filesStore = useFilesStore()
-const { selection, selectedFileIds, onFileSelectToggle, onUncheckFiles, resetSelection } = useFilesSelection()
-
 const appContent = document.getElementById('app-content-vue')
 
 const files = computed(() => filesStore.files)
 
 const sortedCollectionFileIds = computed(() => props.collectionFileIds.toSorted((fileId1, fileId2) => files.value[fileId1].attributes.timestamp < files.value[fileId2].attributes.timestamp ? -1 : 1))
+
+const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(sortedCollectionFileIds)
 
 const sortedCollectionFiles = computed(() => sortedCollectionFileIds.value.map((fileId) => files.value[fileId]))
 
