@@ -18,6 +18,10 @@ export type PhotosFilter<T> = {
 	icon: string
 	/** Component rendering a selected value, filters without one are not displayed. */
 	renderOptionComponent?: Component
-	getQuery(value: T[]): string
+	getQuery(value: T[]): string | Promise<string>
 	getOptions(): Promise<FilterOption<T>[]>
+	/** Whether the options change while the app is open, they are then loaded again each time the filters are opened. */
+	optionsChange?: boolean
+	/** Forget what the query was built from, once it is unused or the tags of a file changed. */
+	clearCache?(): void
 }

@@ -248,6 +248,7 @@ import CollectionContent from '../components/Collection/CollectionContent.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
 import PhotosPicker from '../components/PhotosPicker.vue'
 import { useFetchCollectionContent } from '../composables/useFetchCollectionContent.ts'
+import { useRefetchOnTagsChange } from '../composables/useRefetchOnTagsChange.ts'
 import { logger } from '../services/logger.ts'
 import { albumFilesExtraProps, albumsExtraProps, useAlbumsStore } from '../store/albums.ts'
 import { useCollectionsStore } from '../store/collections.ts'
@@ -347,6 +348,8 @@ async function fetchAlbum() {
 async function fetchAlbumContent() {
 	await fetchCollectionFiles(albumFileName.value, albumFilesExtraProps)
 }
+
+useRefetchOnTagsChange(album, fetchAlbumContent, loadingCollectionFiles)
 
 async function handleAlbumUpdate({ album, changes = [] }: { album: Collection, changes?: string[] }) {
 	showEditAlbumForm.value = false
