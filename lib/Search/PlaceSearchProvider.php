@@ -54,22 +54,24 @@ final class PlaceSearchProvider implements IProvider {
 			return SearchResult::complete($this->getName(), []);
 		}
 
-		$places = array_map(
-			static fn (PlaceInfo $place): string => $place->getPlace(),
+		$places = array_filter(
 			$this->placeMapper->findPlacesForUser($user->getUID()),
+			static fn (PlaceInfo $place): bool => mb_stripos($place->getPlace(), $term) !== false,
 		);
-		$places = array_filter($places, static fn (string $place): bool => mb_stripos($place, $term) !== false);
-		usort($places, strnatcasecmp(...));
+		usort(
+			$places,
+			static fn (PlaceInfo $a, PlaceInfo $b): int => strnatcasecmp($a->getPlace(), $b->getPlace()),
+		);
 
 		$offset = (int)$query->getCursor();
 		return SearchResult::paginated(
 			$this->getName(),
 			array_map(
-				fn (string $place): SearchResultEntry => new SearchResultEntry(
+				fn (PlaceInfo $place): SearchResultEntry => new SearchResultEntry(
 					'',
-					$place,
+					$place->getPlace(),
 					'',
-					$this->urlGenerator->linkToRouteAbsolute('photos.page.indexplaces', ['path' => $place]),
+					$this->urlGenerator->linkToRouteAbsolute('photos.page.indexplaces', ['path' => $place->getPlaceId()]),
 					$this->urlGenerator->imagePath('core', 'actions/address.svg'),
 				),
 				array_slice($places, $offset, $query->getLimit()),

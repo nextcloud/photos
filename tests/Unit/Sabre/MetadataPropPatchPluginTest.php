@@ -11,7 +11,6 @@ namespace OCA\Photos\Tests\Sabre;
 use OCA\DAV\Connector\Sabre\File;
 use OCA\Photos\Listener\ExifMetadataProvider;
 use OCA\Photos\Listener\OriginalDateTimeMetadataProvider;
-use OCA\Photos\Listener\PlaceMetadataProvider;
 use OCA\Photos\Sabre\MetadataPropPatchPlugin;
 use OCA\Photos\Service\MediaPlaceManager;
 use OCP\Files\FileInfo;
@@ -199,10 +198,11 @@ class MetadataPropPatchPluginTest extends TestCase {
 			->with(ExifMetadataProvider::METADATA_KEY_GPS, ['latitude' => 48.8583, 'longitude' => 2.2945]);
 
 		// The place is derived from the coordinates, it has to follow them.
-		$this->mediaPlaceManager->method('getPlaceForMetadata')->willReturn('Vanves');
-		$this->metadata->expects($this->once())
-			->method('setString')
-			->with(PlaceMetadataProvider::METADATA_KEY, 'Vanves', true);
+		$this->mediaPlaceManager->expects($this->once())
+			->method('setPlaceForMetadata')
+			->with($this->metadata)
+			->willReturn(true);
+		$this->mediaPlaceManager->expects($this->never())->method('unsetPlaceForMetadata');
 
 		$this->filesMetadataManager->expects($this->once())->method('saveMetadata')->with($this->metadata);
 
@@ -219,14 +219,14 @@ class MetadataPropPatchPluginTest extends TestCase {
 	public function testRemovesTheLocationAndThePlaceItStandsFor(): void {
 		$this->createServerForNode();
 
-		$this->mediaPlaceManager->method('getPlaceForMetadata')->willReturn(null);
+		$this->mediaPlaceManager->method('setPlaceForMetadata')->willReturn(false);
 
-		$this->metadata->expects($this->exactly(2))
+		$this->metadata->expects($this->once())
 			->method('unset')
-			->willReturnMap([
-				[ExifMetadataProvider::METADATA_KEY_GPS, $this->metadata],
-				[PlaceMetadataProvider::METADATA_KEY, $this->metadata],
-			]);
+			->with(ExifMetadataProvider::METADATA_KEY_GPS);
+		$this->mediaPlaceManager->expects($this->once())
+			->method('unsetPlaceForMetadata')
+			->with($this->metadata);
 		$this->metadata->expects($this->never())->method('setArray');
 
 		$propPatch = new PropPatch([MetadataPropPatchPlugin::GPS_PROPERTYNAME => null]);

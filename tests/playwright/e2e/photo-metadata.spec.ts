@@ -19,7 +19,7 @@ test.describe('Showing the metadata of a photo', () => {
 		await timeline.open()
 		const metadata = await (await timeline.grid.openActionsMenu(PHOTO)).viewMetadata()
 
-		await expect(metadata.getEntry('Place')).toHaveText('Lauris')
+		await expect(metadata.getEntry('Place')).toHaveText('Lauris, France')
 		await expect(metadata.getEntry('Location')).toHaveText('43.73926, 5.31345')
 		// The manufacturer is left out, the model already carries it.
 		await expect(metadata.getEntry('Camera')).toHaveText('ONEPLUS A5000')

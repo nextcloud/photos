@@ -41,7 +41,18 @@ class PlaceRoot implements ICollection {
 
 	#[\Override]
 	public function getName(): string {
+		return $this->placeInfo->getPlaceId();
+	}
+
+	/**
+	 * Display name of the place (city).
+	 */
+	public function getPlaceName(): string {
 		return $this->placeInfo->getPlace();
+	}
+
+	public function getCountryCode(): string {
+		return $this->placeInfo->getCountryCode();
 	}
 
 	/**
@@ -78,7 +89,7 @@ class PlaceRoot implements ICollection {
 		if ($this->children === null) {
 			$this->children = array_map(
 				fn (PlaceFile $file): PlacePhoto => new PlacePhoto($this->placeInfo, $file, $this->rootFolder, $this->rootFolder->getUserFolder($this->userId)),
-				$this->placeMapper->findFilesForUserAndPlace($this->placeInfo->getUserId(), $this->placeInfo->getPlace())
+				$this->placeMapper->findFilesForUserAndPlace($this->placeInfo->getUserId(), $this->placeInfo->getPlaceId())
 			);
 		}
 
@@ -89,7 +100,7 @@ class PlaceRoot implements ICollection {
 	public function getChild($name): PlacePhoto {
 		try {
 			[$fileId, $fileName] = explode('-', (string)$name, 2);
-			$placeFile = $this->placeMapper->findFileForUserAndPlace($this->placeInfo->getUserId(), $this->placeInfo->getPlace(), $fileId, $fileName);
+			$placeFile = $this->placeMapper->findFileForUserAndPlace($this->placeInfo->getUserId(), $this->placeInfo->getPlaceId(), $fileId, $fileName);
 			return new PlacePhoto($this->placeInfo, $placeFile, $this->rootFolder, $this->rootFolder->getUserFolder($this->userId));
 		} catch (NotFoundException $ex) {
 			throw new NotFound("File $name not found", 0, $ex);

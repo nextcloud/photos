@@ -17,9 +17,9 @@
 					key="navigation"
 
 					:loading="loadingCollection || loadingCollectionFiles"
-					:params="{ placeName }"
-					:path="'/' + placeName"
-					:title="place.basename"
+					:params="{ placeId }"
+					:path="'/' + placeId"
+					:title="formatPlaceName(getPlaceDisplayName(place), place.attributes['place-country'])"
 					@refresh="fetchPlaceFiles" />
 			</template>
 
@@ -61,12 +61,14 @@ import Plus from 'vue-material-design-icons/Plus.vue'
 import CollectionContent from '../components/Collection/CollectionContent.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
 import { useFetchCollectionContent } from '../composables/useFetchCollectionContent.ts'
-import { placesPrefix, usePlacesStore } from '../store/places.ts'
+import { placesExtraProps, placesPrefix, usePlacesStore } from '../store/places.ts'
+import { formatPlaceName, getPlaceDisplayName } from '../utils/placeCountry.ts'
 
 const props = withDefaults(defineProps<{
-	placeName?: string
+	/** GeoNames id of the place. */
+	placeId?: string
 }>(), {
-	placeName: '/',
+	placeId: '/',
 })
 
 const placesStore = usePlacesStore()
@@ -81,14 +83,14 @@ const {
 
 const showAddPhotosModal = ref(false)
 
-const place = computed(() => placesStore.getPlace(props.placeName))
+const place = computed(() => placesStore.getPlace(props.placeId))
 
-const placeFileName = computed(() => `${placesPrefix}/${props.placeName}`)
+const placeFileName = computed(() => `${placesPrefix}/${props.placeId}`)
 
-const placeFileIds = computed(() => placesStore.getPlaceFiles(props.placeName))
+const placeFileIds = computed(() => placesStore.getPlaceFiles(props.placeId))
 
 async function fetchPlace() {
-	fetchCollection(placeFileName.value, [])
+	fetchCollection(placeFileName.value, placesExtraProps)
 }
 
 async function fetchPlaceFiles() {
