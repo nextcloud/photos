@@ -27,3 +27,4 @@ abcb8206c3f6c5a9dc86cccf57846bfc update-nextcloud-ocp-approve-merge.yml
 3b926d34635c4641a7f4e0af584f5c4a update-nextcloud-ocp.yml
 2ff49b0d4dcd3ea8228967b1724f3784 update-stable-titles.yml
 abc555258fd492a088be8b9b9a80e405 playwright.yml
+180cf792b17b83632f811be6714d8298 block-stable-migrations.yml
