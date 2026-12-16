@@ -9,11 +9,13 @@ declare(strict_types=1);
 namespace OCA\Photos\Album;
 
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use OCA\Photos\AuditLog\Operation;
 use OCA\Photos\DB\FileSize;
 use OCA\Photos\Exception\AlreadyInAlbumException;
 use OCA\Photos\Filters\FiltersManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IMimeTypeLoader;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
@@ -37,6 +39,7 @@ class AlbumMapper {
 		private readonly IL10N $l,
 		private readonly ISecureRandom $random,
 		private readonly FiltersManager $filtersManager,
+		private readonly IEventDispatcher $eventDispatcher,
 	) {
 	}
 
@@ -54,6 +57,12 @@ class AlbumMapper {
 			]);
 		$query->executeStatement();
 		$id = $query->getLastInsertId();
+
+		$this->eventDispatcher->dispatchTyped(Operation::AlbumCreated->event('Album %s (%s) was created for user %s', [
+			'albumId' => $id,
+			'albumName' => $name,
+			'owner' => $userId,
+		]));
 
 		return new AlbumInfo($id, $userId, $name, $location, $created, -1, $filters);
 	}
@@ -144,6 +153,7 @@ class AlbumMapper {
 	}
 
 	public function delete(int $id): void {
+		$album = $this->get($id);
 		$this->connection->beginTransaction();
 
 		try {
@@ -167,6 +177,12 @@ class AlbumMapper {
 			$this->connection->rollBack();
 			throw $e;
 		}
+
+		$this->eventDispatcher->dispatchTyped(Operation::AlbumDeleted->event('Album %s (%s) of user %s was deleted', [
+			'albumId' => $id,
+			'albumName' => $album?->getTitle(),
+			'owner' => $album?->getUserId(),
+		]));
 	}
 
 	/**
@@ -249,6 +265,12 @@ class AlbumMapper {
 			->set('last_added_photo', $query->createNamedParameter($fileId, IQueryBuilder::PARAM_INT))
 			->where($query->expr()->eq('album_id', $query->createNamedParameter($albumId, IQueryBuilder::PARAM_INT)));
 		$query->executeStatement();
+
+		$this->eventDispatcher->dispatchTyped(Operation::AlbumFileAdded->event('File %s of user %s was added to album %s', [
+			'fileId' => $fileId,
+			'fileOwner' => $owner,
+			'albumId' => $albumId,
+		]));
 	}
 
 	public function removeFile(int $albumId, int $fileId): void {
@@ -256,13 +278,20 @@ class AlbumMapper {
 		$query->delete('photos_albums_files')
 			->where($query->expr()->eq('album_id', $query->createNamedParameter($albumId, IQueryBuilder::PARAM_INT)))
 			->andWhere($query->expr()->eq('file_id', $query->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-		$query->executeStatement();
+		$removed = $query->executeStatement();
 
 		$query = $this->connection->getQueryBuilder();
 		$query->update('photos_albums')
 			->set('last_added_photo', $query->createNamedParameter($this->getLastAdded($albumId), IQueryBuilder::PARAM_INT))
 			->where($query->expr()->eq('album_id', $query->createNamedParameter($albumId, IQueryBuilder::PARAM_INT)));
 		$query->executeStatement();
+
+		if ($removed > 0) {
+			$this->eventDispatcher->dispatchTyped(Operation::AlbumFileRemoved->event('File %s was removed from album %s', [
+				'fileId' => $fileId,
+				'albumId' => $albumId,
+			]));
+		}
 	}
 
 	/**
@@ -455,6 +484,32 @@ class AlbumMapper {
 			$this->connection->rollBack();
 			throw $e;
 		}
+
+		foreach ($collaboratorsToAdd as $collaborator) {
+			$this->eventDispatcher->dispatchTyped(Operation::AlbumCollaboratorAdded->event('Album %s was shared with %s %s', $this->getCollaboratorAuditParameters($albumId, $collaborator)));
+		}
+		foreach ($collaboratorsToRemove as $collaborator) {
+			$this->eventDispatcher->dispatchTyped(Operation::AlbumCollaboratorRemoved->event('Album %s is no longer shared with %s %s', $this->getCollaboratorAuditParameters($albumId, $collaborator)));
+		}
+	}
+
+	/**
+	 * Returns the audit log parameters of an album collaborator; only user and group ids are included, never the token of a public link.
+	 *
+	 * @param array{'id': string, 'type': int} $collaborator
+	 * @return array{albumId: int, collaboratorType: string, collaboratorId: string}
+	 */
+	private function getCollaboratorAuditParameters(int $albumId, array $collaborator): array {
+		$type = match (true) {
+			$collaborator['type'] == self::TYPE_USER => 'user',
+			$collaborator['type'] == self::TYPE_GROUP => 'group',
+			default => 'public link',
+		};
+		return [
+			'albumId' => $albumId,
+			'collaboratorType' => $type,
+			'collaboratorId' => $type === 'public link' ? '' : $collaborator['id'],
+		];
 	}
 
 	/**
@@ -573,6 +628,18 @@ class AlbumMapper {
 
 		// Remove all photos by this user from the album:
 		$this->removeFilesForUser($albumId, $userId);
+	}
+
+	/**
+	 * Removes a user from the collaborators of an album shared with them, together with the files they added.
+	 */
+	public function leaveSharedAlbum(string $userId, int $albumId): void {
+		$this->deleteUserFromAlbumCollaboratorsList($userId, $albumId);
+
+		$this->eventDispatcher->dispatchTyped(Operation::SharedAlbumLeft->event('User %s left shared album %s', [
+			'userId' => $userId,
+			'albumId' => $albumId,
+		]));
 	}
 
 	public function deleteGroupFromAlbumCollaboratorsList(string $groupId, int $albumId): void {

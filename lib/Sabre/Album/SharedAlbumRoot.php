@@ -17,7 +17,7 @@ class SharedAlbumRoot extends AlbumRootBase {
 
 	#[\Override]
 	public function delete(): void {
-		$this->albumMapper->deleteUserFromAlbumCollaboratorsList($this->userId, $this->album->getAlbum()->getId());
+		$this->albumMapper->leaveSharedAlbum($this->userId, $this->album->getAlbum()->getId());
 	}
 
 	#[\Override]
