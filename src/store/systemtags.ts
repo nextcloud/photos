@@ -99,7 +99,7 @@ export const useSystemTagsStore = defineStore('systemtags', () => {
 	 * @param signal - Abort signal of the caller
 	 */
 	async function fetchAllTags(signal: AbortSignal): Promise<void> {
-		updateTags(await getSystemTags('', { signal }))
+		updateTags(await getSystemTags('image', { signal }))
 	}
 
 	/**

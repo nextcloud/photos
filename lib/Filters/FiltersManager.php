@@ -20,6 +20,8 @@ use OCP\Files\Node;
 use OCP\Files\Search\ISearchBinaryOperator;
 use OCP\Files\Search\ISearchComparison;
 use OCP\Files\Storage\ISharedStorage;
+use OCP\IUserManager;
+use OCP\SystemTag\ISystemTagManager;
 
 class FiltersManager {
 	/**
@@ -31,10 +33,13 @@ class FiltersManager {
 		private IRootFolder $rootFolder,
 		private readonly IMimeTypeLoader $mimeTypeLoader,
 		private readonly UserConfigService $userConfigService,
+		private readonly IUserManager $userManager,
+		ISystemTagManager $systemTagManager,
 	) {
 		$this->registerFilter(new DateRangeFilter());
 		$this->registerFilter(new NameFilter());
 		$this->registerFilter(new PlacesFilter());
+		$this->registerFilter(new TagsFilter($systemTagManager));
 	}
 
 	public function registerFilter(IFilter $filter): void {
@@ -55,7 +60,10 @@ class FiltersManager {
 			}
 		}
 
-		if (empty($filtersOperations)) {
+		// The search needs the user to compare system tags, an owner that is
+		// gone or whose backend is unavailable has no file to show.
+		$user = $this->userManager->get($userId);
+		if (empty($filtersOperations) || $user === null) {
 			return [];
 		}
 
@@ -69,11 +77,25 @@ class FiltersManager {
 
 		array_push($filtersOperations, ...$this->getPhotosDefaultSearchConditions($userId));
 
-		$query = new SearchQuery(new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, $filtersOperations), 1000, 0, []);
+		$query = new SearchQuery(
+			new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, $filtersOperations),
+			1000,
+			0,
+			[],
+			$user,
+		);
 
 		$files = $this->rootFolder->getUserFolder($userId)->search($query);
+		$files = array_filter($files, [$this, 'isDownloadAllowed']);
 
-		$files = array_values(array_filter($files, [$this, 'isDownloadAllowed']));
+		// A file carrying several of the searched tags is found once per tag.
+		// It is also found once per mount it is reachable through, so the
+		// download restrictions are checked before keeping a single entry.
+		$filesById = [];
+		foreach ($files as $file) {
+			$filesById[$file->getId()] ??= $file;
+		}
+		$files = array_values($filesById);
 
 		return array_map(
 			function ($file) use ($userId) {
