@@ -214,7 +214,7 @@ async function handleCreateAlbum(collaborators: Collaborator[] = []) {
 				'last-photo': -1,
 				date: formatMonthAndYear(new Date()),
 				collaborators,
-				filters: props.filtersValue,
+				filters: albumFilters.value,
 				source: generateRemoteUrl(`dav/${albumFileName.value}`),
 			},
 		}, albumsPrefix) as Collection
@@ -235,8 +235,8 @@ async function handleCreateAlbum(collaborators: Collaborator[] = []) {
 			propertiesToUpdate.collaborators = collaborators
 		}
 
-		if (Object.keys(props.filtersValue).length > 0) {
-			propertiesToUpdate.filters = props.filtersValue
+		if (Object.values(albumFilters.value).some((values) => values.length > 0)) {
+			propertiesToUpdate.filters = albumFilters.value
 		}
 
 		album = await collectionsStore.updateCollection(albumFileName.value, propertiesToUpdate)
