@@ -135,6 +135,7 @@ OC.L10N.register(
     "Upload folder" : "アップロードフォルダー",
     "General" : "一般",
     "_%n photo_::_%n photos_" : ["%n 写真"],
+    "Select all" : "すべて選択",
     "Unselect all" : "すべて選択解除",
     "Add photos to this album" : "このアルバムに写真を追加",
     "Manage collaborators for this album" : "このアルバムのコラボレーターを管理する",

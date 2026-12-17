@@ -139,6 +139,7 @@ OC.L10N.register(
     "General" : "Všeobecné",
     "Cover photo for tag {tagName}" : "Titulná fotografia pre štítok {tagName}",
     "_%n photo_::_%n photos_" : ["%n fotka","%n fotky","%n fotky","%n fotiek"],
+    "Select all" : "Vybrať všetko",
     "Unselect all" : "Zrušiť výber",
     "Add photos to this album" : "Pridať fotky do tohto albumu",
     "Manage collaborators for this album" : "Spravovať spolupracovníkov pre tento album",

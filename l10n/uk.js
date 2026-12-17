@@ -102,6 +102,7 @@ OC.L10N.register(
     "Upload folder" : "Завантажити каталог",
     "General" : "Загальне",
     "_%n photo_::_%n photos_" : ["%n фото","%n фото","%n фото","%n фото"],
+    "Select all" : "Вибрати все",
     "Unselect all" : "Зняти вибір",
     "Add photos to this album" : "Додайте фотографії до цього альбому",
     "Manage collaborators for this album" : "Керуйте співавторами для цього альбому",

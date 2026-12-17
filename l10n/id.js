@@ -135,6 +135,7 @@ OC.L10N.register(
     "Upload folder" : "Folder unggahan",
     "General" : "Umum",
     "_%n photo_::_%n photos_" : ["%n foto"],
+    "Select all" : "Pilih semua",
     "Unselect all" : "Batalkan semua pemilihan",
     "Add photos to this album" : "Tambahkan foto ke album ini",
     "Manage collaborators for this album" : "Kelola kolaborator untuk album ini",

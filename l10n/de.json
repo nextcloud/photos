@@ -137,6 +137,7 @@
     "General" : "Allgemein",
     "Cover photo for tag {tagName}" : "Titelbild für das Schlagwort {tagName}",
     "_%n photo_::_%n photos_" : ["%n Foto","%n Fotos"],
+    "Select all" : "Alle auswählen",
     "Unselect all" : "Auswahl aufheben",
     "Add photos to this album" : "Fotos zu diesem Album hinzufügen",
     "Manage collaborators for this album" : "Mitbearbeitende für dieses Album verwalten",

@@ -103,6 +103,7 @@ OC.L10N.register(
     "Upload folder" : "Prześlij katalog",
     "General" : "Ogólne",
     "_%n photo_::_%n photos_" : ["%n zdjęcie","%n zdjęcia","%n zdjęć","%n zdjęć"],
+    "Select all" : "Wybierz wszystko",
     "Unselect all" : "Odznacz wszystko",
     "Add photos to this album" : "Dodaj zdjęcia do tego albumu",
     "Manage collaborators for this album" : "Zarządzaj współpracownikami tego albumu",

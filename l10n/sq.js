@@ -22,6 +22,7 @@ OC.L10N.register(
     "Add" : "Shto ",
     "Home" : "Kryefaqja",
     "General" : "Të përgjithshme",
+    "Select all" : "Zgjidhi të gjitha",
     "Loading folders…" : "Duke ngarkuar dosjet…",
     "No favorites yet" : "Asnjë preferencë akoma",
     "Default" : "Paraprake",

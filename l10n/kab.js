@@ -37,6 +37,7 @@ OC.L10N.register(
     "Add folder" : "Rnu akaram",
     "Home" : "Asnubeg",
     "General" : "Amatu",
+    "Select all" : "Fren-iten akk",
     "Delete album" : "Kkes album",
     "Save." : "Sekles.",
     "Default" : "Prédéfini(e)",

@@ -19,6 +19,7 @@ OC.L10N.register(
     "Dates" : "თარიღები",
     "Home" : "სახლი",
     "General" : "ზოგადი",
+    "Select all" : "ყველას არჩევა",
     "Default" : "საწყისი პარამეტრები",
     "Details" : "დეტალები",
     "Confirm" : "დადასტურება"
