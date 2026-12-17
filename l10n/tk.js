@@ -15,6 +15,7 @@ OC.L10N.register(
     "Filename" : "Faýlyň ady",
     "Home" : "Baş sahypa",
     "General" : "Esasy",
+    "Select all" : "Hemmesini saýlaň",
     "Default" : "Bellenen",
     "Details" : "Jikme-jiklikler"
 },

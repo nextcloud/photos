@@ -139,6 +139,7 @@ OC.L10N.register(
     "General" : "Основные",
     "Cover photo for tag {tagName}" : "Обложка метки «{tagName}»",
     "_%n photo_::_%n photos_" : ["%n фотография","%n фотографии","%n фотографий","%n фотографии"],
+    "Select all" : "Выбрать всё",
     "Unselect all" : "Снять выделение",
     "Add photos to this album" : "Добавить фотографии в альбом",
     "Manage collaborators for this album" : "Управление списком соавторов альбома",

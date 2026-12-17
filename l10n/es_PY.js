@@ -25,6 +25,7 @@ OC.L10N.register(
     "Dates" : "Fechas",
     "Home" : "Inicio",
     "General" : "General",
+    "Select all" : "Seleccionar todo",
     "No photos in here" : "No hay fotos aquí",
     "No tags yet" : "Aún no hay etiquetas",
     "Photos with tags will show up here" : "Fotos con etiquetas serán mostradas aquí",

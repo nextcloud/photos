@@ -28,6 +28,7 @@ OC.L10N.register(
     "Add" : "დამატება",
     "Home" : "მთავარი",
     "General" : "General",
+    "Select all" : "Select all",
     "Unselect all" : "Unselect all",
     "No favorites yet" : "No favorites yet",
     "Default" : "Default",

@@ -16,6 +16,7 @@ OC.L10N.register(
     "Location" : "Loco",
     "Home" : "Initio",
     "General" : "General",
+    "Select all" : "Selectionar toto",
     "Details" : "Detalios",
     "Confirm" : "Confirmar"
 },

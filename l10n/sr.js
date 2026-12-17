@@ -101,6 +101,7 @@ OC.L10N.register(
     "Upload folder" : "Фолдер отпремања",
     "General" : "Опште",
     "_%n photo_::_%n photos_" : ["%n фотографија","%n фотографије","%n фотографија"],
+    "Select all" : "Означи све",
     "Unselect all" : "Поништи цео избор",
     "Add photos to this album" : "Додај фотографије у овај албум",
     "Manage collaborators for this album" : "Управљање сарадницима на овом албуму",

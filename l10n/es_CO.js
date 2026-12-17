@@ -23,6 +23,7 @@ OC.L10N.register(
     "Dates" : "Fechas",
     "Home" : "Inicio",
     "General" : "General",
+    "Select all" : "Seleccionar todo",
     "Loading folders…" : "Cargando carpetas…",
     "Details" : "Detalles",
     "Confirm" : "Confirmar"

@@ -97,6 +97,7 @@ OC.L10N.register(
     "Upload folder" : "Pakia kisanduku",
     "General" : "Kuu",
     "_%n photo_::_%n photos_" : ["%n photo","%n picha"],
+    "Select all" : "Chagua zote",
     "Unselect all" : "Acha kuchagua zote",
     "Add photos to this album" : "Ongeza picha kwa albamu hii",
     "Manage collaborators for this album" : "Dhibiti washirika wa albamu hii",

@@ -14,6 +14,7 @@ OC.L10N.register(
     "Filename" : "Ainm an fhaidhle",
     "Home" : "Dachaigh",
     "General" : "Coitcheann",
+    "Select all" : "Tagh na h-uile",
     "Default" : "Bunaiteach",
     "Last week" : "An t-seachdain seo chaidh",
     "Camera" : "Camara",

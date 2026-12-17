@@ -19,6 +19,7 @@ OC.L10N.register(
     "Add" : "Dobäisetzen",
     "Home" : "Doheem",
     "General" : "Allgemeng",
+    "Select all" : "All auswielen",
     "Default" : "Standard",
     "Camera" : "Kamera",
     "Details" : "Detailer",

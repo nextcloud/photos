@@ -29,6 +29,7 @@ OC.L10N.register(
     "_{years} year ago_::_{years} years ago_" : ["Hace {years} año","Hace {years} años","Hace {years} años"],
     "Home" : "Casa",
     "General" : "General",
+    "Select all" : "Seleccionar todo",
     "This folder does not exist" : "Esta carpeta no existe",
     "Loading folders…" : "Cargando carpetas…",
     "No photos in here" : "No hay fotos aquí",

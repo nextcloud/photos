@@ -135,6 +135,7 @@ OC.L10N.register(
     "Upload folder" : "Оруулах хавтас",
     "General" : "ерөнхий",
     "_%n photo_::_%n photos_" : ["%n зураг","%n зураг"],
+    "Select all" : "–±“Ø–≥–¥–∏–π–≥ —Å–æ–Ω–≥–æ—Ö",
     "Unselect all" : "Бүгдийг сонголтоос хасах",
     "Add photos to this album" : "Энэ цомогт зураг нэмэх",
     "Manage collaborators for this album" : "Энэ цомгийн хамтрагчдыг удирдах",
