@@ -27,6 +27,7 @@ OC.L10N.register(
     "Add folder" : "Aldoni dosierujon",
     "Home" : "Hejmo",
     "General" : "Ĝenerala",
+    "Select all" : "Elekti ĉion",
     "Loading folders…" : "Ŝargado de dosierujoj...",
     "No favorites yet" : "Ankoraŭ neniu pliŝataĵo",
     "Delete selection" : "Forigi elekton",

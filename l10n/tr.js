@@ -138,6 +138,7 @@ OC.L10N.register(
     "General" : "Genel",
     "Cover photo for tag {tagName}" : "{tagName} etiketi için kapak fotoğrafı",
     "_%n photo_::_%n photos_" : ["%n fotoğraf","%n fotoğraf"],
+    "Select all" : "Tümünü seç",
     "Unselect all" : "Tümünü bırak",
     "Add photos to this album" : "Bu albüme fotoğraflar ekle",
     "Manage collaborators for this album" : "Bu albümün katılımcılarını yönet",

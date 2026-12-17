@@ -63,6 +63,7 @@ OC.L10N.register(
     "Add folder" : "폴더 추가",
     "Home" : "집",
     "General" : "일반",
+    "Select all" : "모두 선택",
     "Unselect all" : "모두 선택 해제",
     "Edit album details" : "앨범 세부 정보 수정",
     "Delete album" : "앨범 삭제",

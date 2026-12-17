@@ -105,6 +105,7 @@ OC.L10N.register(
     "Upload folder" : "Φάκελος μεταφόρτωσης",
     "General" : "Γενικά",
     "_%n photo_::_%n photos_" : ["%n φωτογραφία","%n φωτογραφίες"],
+    "Select all" : "Επιλογή όλων",
     "Unselect all" : "Αποεπιλογή όλων",
     "Add photos to this album" : "Προσθήκη φωτογραφιών σε αυτό το άλμπουμ",
     "Manage collaborators for this album" : "Διαχείριση συνεργατών για αυτό το άλμπουμ",

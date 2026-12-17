@@ -123,6 +123,7 @@ OC.L10N.register(
     "Upload folder" : "Lähetä kansio",
     "General" : "Yleiset",
     "_%n photo_::_%n photos_" : ["%n kuva","%n kuvaa"],
+    "Select all" : "Valitse kaikki",
     "Unselect all" : "Poista valinnat",
     "Add photos to this album" : "Lisää kuvia tähän albumiin",
     "Manage collaborators for this album" : "Hallitse albumin osanottajia",

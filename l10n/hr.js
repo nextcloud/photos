@@ -97,6 +97,7 @@ OC.L10N.register(
     "Upload folder" : "Mapa za učitavanje",
     "General" : "Općenito",
     "_%n photo_::_%n photos_" : ["%n fotografija","%n fotografije","%n fotografija"],
+    "Select all" : "Odaberi sve",
     "Unselect all" : "Odznači sve",
     "Add photos to this album" : "Dodaj fotografije u ovaj album",
     "Manage collaborators for this album" : "Upravljaj suradnicima za ovaj album",

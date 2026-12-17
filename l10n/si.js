@@ -15,6 +15,7 @@ OC.L10N.register(
     "Add" : "එකතු කරන්න",
     "Home" : "මුල් පිටුව",
     "General" : "සමාන්‍යය",
+    "Select all" : "සියල්ල තෝරන්න",
     "No favorites yet" : "තවමත් ප්‍රියතමයන් නොමැත",
     "Confirm" : "තහවුරු කරන්න"
 },

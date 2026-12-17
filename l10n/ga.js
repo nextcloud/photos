@@ -138,6 +138,7 @@ OC.L10N.register(
     "General" : "Ginearálta",
     "Cover photo for tag {tagName}" : "Grianghraf clúdaigh don chlib {tagName}",
     "_%n photo_::_%n photos_" : ["%n grianghraf","%n grianghraif","%n grianghraif","%n grianghraif","%n grianghraif"],
+    "Select all" : "Roghnú go léir",
     "Unselect all" : "Díroghnaigh go léir",
     "Add photos to this album" : "Cuir grianghraif leis an albam seo",
     "Manage collaborators for this album" : "Bainistigh comhoibrithe don albam seo",

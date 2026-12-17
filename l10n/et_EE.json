@@ -137,6 +137,7 @@
     "General" : "Üldine",
     "Cover photo for tag {tagName}" : "„{tagName}“ sildi kaanepilt",
     "_%n photo_::_%n photos_" : ["%n foto","%n fotot"],
+    "Select all" : "Vali kõik",
     "Unselect all" : "Eemalda kogu valik",
     "Add photos to this album" : "Lisa sellesse albumisse fotosid",
     "Manage collaborators for this album" : "Halda selle albumi kaasautoreid",

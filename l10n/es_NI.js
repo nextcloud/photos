@@ -22,6 +22,7 @@ OC.L10N.register(
     "Dates" : "Fechas",
     "Home" : "Inicio",
     "General" : "General",
+    "Select all" : "Seleccionar todo",
     "Details" : "Detalles",
     "Confirm" : "Confirmar"
 },

@@ -68,6 +68,7 @@ OC.L10N.register(
     "Home" : "Inicio",
     "General" : "General",
     "_%n photo_::_%n photos_" : ["%n foto","%n fotos","%n fotos"],
+    "Select all" : "Seleccionar todo",
     "Unselect all" : "Desmarcar todo.",
     "Add photos to this album" : "Agregar fotos a este álbum",
     "Manage collaborators for this album" : "Administrar colaboradores para este álbum",
