@@ -128,6 +128,7 @@
     "Upload folder" : "Įkelti aplanką",
     "General" : "Bendra",
     "_%n photo_::_%n photos_" : ["%n nuotrauka","%n nuotraukos","%n nuotraukų","%n nuotrauka"],
+    "Select all" : "Pažymėti viską",
     "Unselect all" : "Atšaukti visų pasirinkimą",
     "Add photos to this album" : "Pridėti į šį albumą nuotraukų",
     "Manage collaborators for this album" : "Tvarkyti šio albumo bendradarbiautojus",

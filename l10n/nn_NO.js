@@ -27,6 +27,7 @@ OC.L10N.register(
     "Home" : "Heim",
     "Upload folder" : "Last opp mappe",
     "General" : "Generelt",
+    "Select all" : "Merk alt",
     "Details" : "Detaljar"
 },
 "nplurals=2; plural=(n != 1);");

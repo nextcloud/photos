@@ -104,6 +104,7 @@ OC.L10N.register(
     "Upload folder" : "پوشه آپلود",
     "General" : "عمومی",
     "_%n photo_::_%n photos_" : ["%nعکس ها","%nعکس ها"],
+    "Select all" : "انتخاب همه",
     "Unselect all" : "لغو انتخاب همه",
     "Add photos to this album" : "افزودن عکس به این آلبوم",
     "Manage collaborators for this album" : "مدیریت همکاران برای این آلبوم",

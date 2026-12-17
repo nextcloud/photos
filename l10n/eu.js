@@ -139,6 +139,7 @@ OC.L10N.register(
     "General" : "Orokorra",
     "Cover photo for tag {tagName}" : "{tagName} etiketaren azaleko argazkia",
     "_%n photo_::_%n photos_" : ["argazki %n","%n argazki"],
+    "Select all" : "Hautatu dena",
     "Unselect all" : "Desautatu dena",
     "Add photos to this album" : "Gehitu argazkiak album honetara ",
     "Manage collaborators for this album" : "Kudeatu album honen kolaboratzaileak",

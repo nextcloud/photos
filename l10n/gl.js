@@ -102,6 +102,7 @@ OC.L10N.register(
     "Upload folder" : "Enviar cartafol",
     "General" : "Xeral",
     "_%n photo_::_%n photos_" : ["%n foto","%n fotos"],
+    "Select all" : "Seleccionar todo",
     "Unselect all" : "Deseleccionar todo",
     "Add photos to this album" : "Engadir fotos a este álbum",
     "Manage collaborators for this album" : "Xestionar os colaboradores deste álbum",

@@ -96,6 +96,7 @@ OC.L10N.register(
     "Upload folder" : "Naloži mapo",
     "General" : "Splošno",
     "_%n photo_::_%n photos_" : ["%n fotografija","%n fotografiji","%n fotografije","%n fotografij"],
+    "Select all" : "Izberi vse",
     "Unselect all" : "Odstrani izbor",
     "Add photos to this album" : "Dodaj fotografije v ta album",
     "Manage collaborators for this album" : "Upravljanje sodelujočih za izbran album",

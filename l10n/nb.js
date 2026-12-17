@@ -95,6 +95,7 @@ OC.L10N.register(
     "Upload folder" : "Opplastingsmappe",
     "General" : "Generell",
     "_%n photo_::_%n photos_" : ["%n bilde","%n bilder"],
+    "Select all" : "Velg alle",
     "Unselect all" : "Fravelg alle",
     "Add photos to this album" : "Legg til bilder i dette albumet",
     "Manage collaborators for this album" : "Administrer samarbeidspartnere for dette albumet",

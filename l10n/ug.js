@@ -100,6 +100,7 @@ OC.L10N.register(
     "Upload folder" : "ھۆججەت قىسقۇچنى يۈكلەڭ",
     "General" : "ئۇمۇمىي",
     "_%n photo_::_%n photos_" : ["%n سۈرەتلەر","%n سۈرەتلەر"],
+    "Select all" : "ھەممىنى تاللاڭ",
     "Unselect all" : "ھەممىنى تاللاڭ",
     "Add photos to this album" : "بۇ پىلاستىنكىغا رەسىم قوشۇڭ",
     "Manage collaborators for this album" : "بۇ ئالبۇم ئۈچۈن ھەمكارلاشقۇچىلارنى باشقۇرۇڭ",

@@ -38,6 +38,7 @@ OC.L10N.register(
     "Location" : "ตำแหน่ง",
     "Home" : "หน้าหลัก",
     "General" : "ทั่วไป",
+    "Select all" : "เลือกทั้งหมด",
     "Mark selection as favorite" : "ระบุที่เลือกเป็นรายการโปรด",
     "Add selection to favorites" : "เพิ่มที่เลือกไปยังรายการโปรด",
     "Remove selection from favorites" : "เอาที่เลือกออกจากรายการโปรด",

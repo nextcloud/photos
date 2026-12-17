@@ -137,6 +137,7 @@ OC.L10N.register(
     "Upload folder" : "Dossier de téléversement",
     "General" : "Général",
     "_%n photo_::_%n photos_" : ["%n photo","%n photos","%n photos"],
+    "Select all" : "Tout sélectionner",
     "Unselect all" : "Tout désélectionner",
     "Add photos to this album" : "Ajouter des photos à cet album",
     "Manage collaborators for this album" : "Gérer les collaborateurs pour cet album",

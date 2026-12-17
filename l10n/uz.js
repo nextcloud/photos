@@ -26,6 +26,7 @@ OC.L10N.register(
     "Add to {destination}" : " {destination}ni qo`shish",
     "Home" : "Home",
     "General" : "Umumiy",
+    "Select all" : "Barchasini tanash",
     "Start slideshow" : "Slayd-shouni boshlash",
     "Default" : "Standart",
     "Last week" : "O`tgan yil",

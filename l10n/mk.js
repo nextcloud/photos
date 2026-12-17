@@ -139,6 +139,7 @@ OC.L10N.register(
     "General" : "Општо",
     "Cover photo for tag {tagName}" : "Насловна фотографија за ознака {tagName}",
     "_%n photo_::_%n photos_" : ["%n фотографија","%n фотографии"],
+    "Select all" : "Избери се",
     "Unselect all" : "Од-означи се",
     "Add photos to this album" : "Додади фотографии во овој албум",
     "Manage collaborators for this album" : "Уреди соработници за овој албум",
