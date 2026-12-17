@@ -9,6 +9,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { imageMimes, videoMimes } from '../services/AllowedMimes.js'
 import { areTagsInstalled } from '../services/AreTagsInstalled.ts'
 import { isRecognizeInstalled } from '../services/IsRecognizeInstalled.ts'
+import { setPageTitle } from '../utils/pageTitle.ts'
 
 const FoldersView = () => import('../views/FoldersView.vue')
 const MapView = () => import('../views/MapView.vue')
@@ -27,8 +28,6 @@ const FacesView = () => import('../views/FacesView.vue')
 const FaceContent = () => import('../views/FaceContent.vue')
 
 const UnassignedFaces = () => import('../views/UnassignedFaces.vue')
-
-const baseTitle = document.title
 
 /**
  * Parse the path of a route : join the elements of the array and return a single string with slashes
@@ -338,13 +337,7 @@ export const router = createRouter({
 })
 
 router.afterEach((to, from) => {
-	// Update page title
-	const rootTitle = to.meta?.rootTitle?.(to)
-	if (rootTitle) {
-		document.title = `${rootTitle} - ${baseTitle}`
-	} else {
-		document.title = baseTitle
-	}
+	setPageTitle(to.meta?.rootTitle?.(to))
 
 	// Close sidebar on view change
 	const isSidebarOpen = !!window.OCA?.Files?.Sidebar?.file

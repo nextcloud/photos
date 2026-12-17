@@ -226,9 +226,8 @@
 <script setup lang="ts">
 import type { Collection } from '../services/collectionFetcher.ts'
 import type { Collaborator } from '../store/albums.ts'
-import type { PhotoFile } from '../store/files.ts'
 
-import { n, t } from '@nextcloud/l10n'
+import { t } from '@nextcloud/l10n'
 import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
@@ -259,13 +258,14 @@ import CollaboratorsSelectionForm from '../components/Albums/CollaboratorsSelect
 import CollectionContent from '../components/Collection/CollectionContent.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
 import PhotosPicker from '../components/PhotosPicker.vue'
+import { useAlbumCover } from '../composables/useAlbumCover.ts'
 import { useFetchCollectionContent } from '../composables/useFetchCollectionContent.ts'
 import { useRefetchOnTagsChange } from '../composables/useRefetchOnTagsChange.ts'
 import { logger } from '../services/logger.ts'
 import { albumFilesExtraProps, albumsExtraProps, useAlbumsStore } from '../store/albums.ts'
 import { useCollectionsStore } from '../store/collections.ts'
 import { useFilesStore } from '../store/files.ts'
-import { pickAlbumCover } from '../utils/albumCover.ts'
+import { formatAlbumSubtitle } from '../utils/albumSubtitle.ts'
 
 const props = withDefaults(defineProps<{
 	albumName?: string
@@ -303,34 +303,13 @@ const sharingEnabled = computed(() => OC.Share !== undefined)
 
 const albumFileName = computed(() => albumsStore.getAlbumName(props.albumName))
 
-const albumPhotos = computed<PhotoFile[]>(() => albumFileIds.value
-	.map((fileId) => filesStore.files[fileId])
-	.filter((file) => file !== undefined))
-
-// The photo shown by the hero, which is only known once the album
-// content is there - until then the album cover is used as is.
-const coverPhoto = computed(() => pickAlbumCover(albumPhotos.value, album.value?.attributes['last-photo'] ?? -1))
-
-const coverFileId = computed(() => coverPhoto.value?.fileid ?? album.value?.attributes['last-photo'] ?? -1)
-
-const coverBlurhash = computed(() => coverPhoto.value?.attributes['metadata-blurhash'])
+const { coverFileId, coverBlurhash } = useAlbumCover(album, albumFileIds)
 
 // The hero carries the name and the location of the album as long as it is
 // on screen, the header takes over once it is scrolled away.
 const heroInView = ref(false)
 
-// Line shown under the album name in the hero, both parts of it are
-// optional so that it degrades to an empty string.
-const albumSubtitle = computed(() => {
-	if (album.value === undefined) {
-		return ''
-	}
-
-	return [
-		album.value.attributes.location,
-		n('photos', '%n photo', '%n photos', album.value.attributes.nbItems),
-	].filter((part) => part !== '').join(' · ')
-})
+const albumSubtitle = computed(() => album.value === undefined ? '' : formatAlbumSubtitle(album.value))
 
 const removableSelectedFiles = computed(() => (collectionContent.value?.selectedFileIds ?? [])
 	.map((fileId) => filesStore.files[fileId])
