@@ -50,14 +50,29 @@ export class MapPage {
 		return this.map().locator('canvas.maplibregl-canvas')
 	}
 
-	/** The markers of the photos, which the map labels with their file name. */
+	/**
+	 * The photo / cluster markers currently drawn. Nearby photos share one
+	 * cluster pin until the view is zoomed in far enough to split them.
+	 */
 	public markers(): Locator {
 		return this.map().locator('.photos-map-marker')
 	}
 
+	/** Count badges on markers that still hold more than one photo. */
+	public clusterBadges(): Locator {
+		return this.map().locator('.photos-map-marker__count')
+	}
+
+	/** Markers that are still a cluster (carry a count badge). */
+	public clusterMarkers(): Locator {
+		return this.markers().filter({ has: this.page.locator('.photos-map-marker__count') })
+	}
+
 	/**
 	 * The marker of one photo. MapLibre markers carry the file name as their
-	 * title, which is the handle the map offers for picking one out.
+	 * title, which is the handle the map offers for picking one out; clusters
+	 * use a count label instead, so this only matches once the photo stands
+	 * on its own.
 	 *
 	 * @param name - Name of the photo file
 	 */
@@ -65,18 +80,60 @@ export class MapPage {
 		return this.map().getByTitle(name)
 	}
 
+	/** Wheel the map one zoom step in. */
+	public async zoomIn(): Promise<void> {
+		await this.canvas().hover()
+		await this.page.mouse.wheel(0, -240)
+	}
+
+	/** Wheel the map one zoom step out. */
+	public async zoomOut(): Promise<void> {
+		await this.canvas().hover()
+		await this.page.mouse.wheel(0, 240)
+	}
+
 	/**
-	 * Open a photo through its marker.
+	 * Expand clusters (or zoom in) until the named photo has its own marker,
+	 * then open it. An irreducible stack opens the viewer on its cover instead.
 	 *
 	 * @param name - Name of the photo file
-	 * @return The viewer, showing that photo
+	 * @return The viewer, showing that photo when it could be singled out
 	 */
 	public async openMarker(name: string): Promise<ViewerModal> {
-		await this.marker(name).click()
-
 		const viewer = new ViewerModal(this.page)
+
+		for (let step = 0; step < 16; step++) {
+			if (await this.marker(name).count() > 0) {
+				await this.marker(name).click()
+				await viewer.waitForPhoto(name)
+				return viewer
+			}
+
+			if (await this.clusterMarkers().count() > 0) {
+				await this.clusterMarkers().first().click()
+				// A stack that cannot split opens the viewer on its cover.
+				if (await viewer.dialog().isVisible().catch(() => false)) {
+					return viewer
+				}
+				continue
+			}
+
+			await this.zoomIn()
+		}
+
+		await this.marker(name).click()
 		await viewer.waitForPhoto(name)
 		return viewer
+	}
+
+	/**
+	 * Zoom out until at least one cluster badge is on screen.
+	 */
+	public async zoomOutUntilClustered(): Promise<void> {
+		for (let step = 0; step < 12 && await this.clusterBadges().count() === 0; step++) {
+			await this.zoomOut()
+		}
+		await expect(this.clusterBadges().first()).toBeVisible()
 	}
 
 	/** The button leading to the maps app, only offered when it is installed. */
