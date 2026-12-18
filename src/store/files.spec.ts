@@ -148,6 +148,27 @@ describe('useFilesStore', () => {
 		expect(store.files[1].attributes.favorite).toBe(0)
 	})
 
+	test('togglePhotoFavorite flips the mark of the photo', async () => {
+		const store = useFilesStore()
+		store.appendFiles([photo(1, { favorite: 0 })])
+
+		await store.togglePhotoFavorite(target(1))
+
+		expect(photoActions.setPhotoFavorite).toHaveBeenCalledWith(target(1), true)
+		expect(store.files[1].attributes.favorite).toBe(1)
+	})
+
+	test('togglePhotoFavorite tells the user when the server refuses', async () => {
+		const store = useFilesStore()
+		store.appendFiles([photo(1, { favorite: 0 })])
+		photoActions.setPhotoFavorite.mockRejectedValueOnce(new Error('Forbidden'))
+
+		await store.togglePhotoFavorite(target(1))
+
+		expect(showError).toHaveBeenCalledWith('Failed to add 1.jpg to the favorites')
+		expect(store.files[1].attributes.favorite).toBe(0)
+	})
+
 	test('deletePhoto drops the photo once the server deleted it', async () => {
 		const store = useFilesStore()
 		store.appendFiles([photo(1), photo(2)])
