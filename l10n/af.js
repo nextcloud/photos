@@ -23,6 +23,7 @@ OC.L10N.register(
     "Add" : "Voeg toe",
     "Add folder" : "Voeg 'n gids by",
     "Home" : "Tuis",
+    "Select all" : "Kies alle",
     "Loading folders…" : "Laai tans gidse...",
     "No favorites yet" : "Tans geen gunstelinge ",
     "Details" : "Besonderhede",
