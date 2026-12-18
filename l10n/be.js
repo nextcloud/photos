@@ -94,6 +94,7 @@ OC.L10N.register(
     "Upload folder" : "Папка для запамповак",
     "General" : "Агульныя",
     "_%n photo_::_%n photos_" : ["%n фота","%n фота","%n фота","%n фота"],
+    "Select all" : "Выбраць усе",
     "Unselect all" : "Скасаваць выбар усіх",
     "Add photos to this album" : "Дадаць фота ў альбом",
     "Manage collaborators for this album" : "Кіраваць суаўтарамі для гэтага альбома",

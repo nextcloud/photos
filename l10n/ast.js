@@ -84,6 +84,7 @@ OC.L10N.register(
     "Upload folder" : "Carpeta de xuba",
     "General" : "Xeneral",
     "_%n photo_::_%n photos_" : ["%n semeya","%n semeyes"],
+    "Select all" : "Seleicionar too",
     "Unselect all" : "Deseleicionar too",
     "Add photos to this album" : "Amestar semeyes a esti álbum",
     "Manage collaborators for this album" : "Xestiona los collaboradores d'esti álbum",
