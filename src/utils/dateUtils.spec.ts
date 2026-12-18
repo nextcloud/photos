@@ -220,8 +220,11 @@ describe('formatCaptureTime', () => {
 	const takenAt = new Date(Date.UTC(2024, 5, 14, 0, 12))
 
 	test('uses the local time zone when the offset is unknown', () => {
-		expect(formatCaptureTime(takenAt)).toBe('14 June 2024 at 02:12')
-		expect(formatCaptureTime(takenAt, null)).toBe('14 June 2024 at 02:12')
+		// The suite runs with `TZ=CET`, which is UTC on systems without a CET
+		// zone file, so the expectation is built from the local formatter.
+		const localTime = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short' }).format(takenAt)
+		expect(formatCaptureTime(takenAt)).toBe(localTime)
+		expect(formatCaptureTime(takenAt, null)).toBe(localTime)
 	})
 
 	test('uses the wall clock time at the offset when it is known', () => {
