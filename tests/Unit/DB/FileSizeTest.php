@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Photos\Tests\DB;
 
 use OCA\Photos\DB\FileSize;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Test\TestCase;
 
 class FileSizeTest extends TestCase {
@@ -21,9 +22,7 @@ class FileSizeTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider rowProvider
-	 */
+	#[DataProvider('rowProvider')]
 	public function testFromRow(array $row, int $expected): void {
 		$this->assertSame($expected, FileSize::fromRow($row));
 	}
