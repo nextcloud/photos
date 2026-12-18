@@ -10,6 +10,8 @@
 
 ![Work in progress screenshot of Nextcloud Photos App](screenshots/screenshot1.png)
 
+![Nextcloud Photos timeline in light mode](screenshots/screenshot2.png)
+
 ## Why is this so awesome?
 
 * **📰 Timeline:** Browse photos and videos together or separately, and search by filename or filter by date and place.
