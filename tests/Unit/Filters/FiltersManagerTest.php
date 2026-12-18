@@ -19,7 +19,7 @@ use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\IUser;
-use OCP\IUserManager; 
+use OCP\IUserManager;
 use OCP\Share\IShare;
 use OCP\SystemTag\ISystemTagManager;
 use Test\TestCase;

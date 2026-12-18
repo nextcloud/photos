@@ -78,7 +78,7 @@ class Application extends App implements IBootstrap {
 		$context->registerDashboardWidget(OnThisDay::class);
 		$context->registerSearchProvider(AlbumSearchProvider::class);
 		$context->registerSearchProvider(PlaceSearchProvider::class);
-		$context->registerConfigLexicon(ConfigLexicon::class); 
+		$context->registerConfigLexicon(ConfigLexicon::class);
 		/** Register $principalBackend for the DAV collection */
 		$context->registerServiceAlias('principalBackend', Principal::class);
 

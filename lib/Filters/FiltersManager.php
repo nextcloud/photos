@@ -22,7 +22,7 @@ use OCP\Files\Search\ISearchComparison;
 use OCP\Files\Storage\ISharedStorage;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\IUserManager;
-use OCP\SystemTag\ISystemTagManager; 
+use OCP\SystemTag\ISystemTagManager;
 
 class FiltersManager {
 	/**
