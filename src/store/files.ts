@@ -53,8 +53,7 @@ export const useFilesStore = defineStore('files', () => {
 			.forEach((file) => {
 				// Ignore the file if the path is excluded
 				// TODO: Check that it works
-				if (nomediaPaths.value.some((nomediaPath) => file.path.startsWith(nomediaPath)
-					|| file.path.startsWith(`${defaultRootPath}${nomediaPath}`))) {
+				if (isNomediaPath(file.path)) {
 					return
 				}
 
@@ -75,6 +74,16 @@ export const useFilesStore = defineStore('files', () => {
 			...files.value,
 			...indexed,
 		}
+	}
+
+	/**
+	 * Whether a file lies in a folder excluded by a .nomedia/.noimage file
+	 *
+	 * @param path - Path of the file
+	 */
+	function isNomediaPath(path: string): boolean {
+		return nomediaPaths.value.some((nomediaPath) => path.startsWith(nomediaPath)
+			|| path.startsWith(`${defaultRootPath}${nomediaPath}`))
 	}
 
 	/**
@@ -263,6 +272,7 @@ export const useFilesStore = defineStore('files', () => {
 		files,
 		nomediaPaths,
 		appendFiles,
+		isNomediaPath,
 		setNomediaPaths,
 		favoriteFile,
 		deleteFile,

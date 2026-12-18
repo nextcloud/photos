@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import {
 	formatDate,
 	formatDateRange,
+	formatDayAndMonth,
 	formatMonth,
 	formatMonthAndYear,
 	formatTime,
@@ -111,6 +112,17 @@ describe('formatDate', () => {
 	test('follows the user locale', () => {
 		getCanonicalLocale.mockReturnValue('en-US')
 		expect(formatDate(new Date(2026, 7, 29))).toBe('Aug 29, 2026')
+	})
+})
+
+describe('formatDayAndMonth', () => {
+	test('formats a date as its day and month', () => {
+		expect(formatDayAndMonth(new Date(2026, 7, 29, 14, 53))).toBe('29 August')
+	})
+
+	test('follows the user locale', () => {
+		getCanonicalLocale.mockReturnValue('en-US')
+		expect(formatDayAndMonth(new Date(2026, 7, 29))).toBe('August 29')
 	})
 })
 
