@@ -566,7 +566,7 @@ class AlbumMapper {
 	public function getSharedAlbumsForCollaboratorWithFiles(string $collaboratorId, int $collaboratorType): array {
 		$query = $this->connection->getQueryBuilder();
 		$rows = $query
-			->select('fileid', 'mimetype', 'a.album_id', 'size', 'f.unencrypted_size', 'f.encrypted', 'mtime', 'etag', 'location', 'created', 'last_added_photo', 'added', 'owner', 'filters', 'cover', 'description') 
+			->select('fileid', 'mimetype', 'a.album_id', 'size', 'f.unencrypted_size', 'f.encrypted', 'mtime', 'etag', 'location', 'created', 'last_added_photo', 'added', 'owner', 'filters', 'cover', 'description')
 			->selectAlias('f.name', 'file_name')
 			->selectAlias('a.name', 'album_name')
 			->selectAlias('a.user', 'album_user')
