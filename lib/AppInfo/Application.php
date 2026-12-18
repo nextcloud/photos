@@ -25,7 +25,7 @@ use OCA\Photos\Listener\SizeMetadataProvider;
 use OCA\Photos\Listener\TagListener;
 use OCA\Photos\Notification\Notifier;
 use OCA\Photos\Search\AlbumSearchProvider;
-use OCA\Photos\Search\PlaceSearchProvider; 
+use OCA\Photos\Search\PlaceSearchProvider;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
