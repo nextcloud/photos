@@ -48,9 +48,8 @@ describe('parseCalendarEvents', () => {
 			'DTEND:20250314T200000Z',
 		]))
 
-		// The tests run in CET, one hour ahead of UTC in March.
-		expect(event.start).toEqual(new Date(2025, 2, 14, 19))
-		expect(event.end).toEqual(new Date(2025, 2, 14, 21))
+		expect(event.start).toEqual(new Date(Date.UTC(2025, 2, 14, 18)))
+		expect(event.end).toEqual(new Date(Date.UTC(2025, 2, 14, 20)))
 	})
 
 	it('reads times with a time zone or without one as local time', () => {
@@ -110,7 +109,7 @@ describe('parseCalendarEvents', () => {
 			['SUMMARY:Yoga', 'DTSTART:20250310T180000Z', 'RECURRENCE-ID:20250310T180000Z'],
 		))
 
-		expect(events.map((event) => event.start.getDate())).toEqual([3, 10])
+		expect(events.map((event) => event.start.getTime())).toEqual([Date.UTC(2025, 2, 3, 18), Date.UTC(2025, 2, 10, 18)])
 	})
 })
 
