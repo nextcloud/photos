@@ -125,6 +125,7 @@ OC.L10N.register(
     "General" : "عامٌّ",
     "Cover photo for tag {tagName}" : "صورة الغلاف للوسم {tagName}",
     "_%n photo_::_%n photos_" : ["%n صور","%n صورة","%n صور","%n صور","%n صور","%n صور"],
+    "Select all" : "تحديد الكل",
     "Unselect all" : "إلغاء الاختيار للكل",
     "Add photos to this album" : "إضِف صوراً إلى هذا الألبوم",
     "Manage collaborators for this album" : "إدارة المتعاونين لهذا الألبوم",
