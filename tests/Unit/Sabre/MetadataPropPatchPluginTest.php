@@ -16,6 +16,7 @@ use OCA\Photos\Service\MediaPlaceManager;
 use OCP\Files\FileInfo;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\FilesMetadata\Model\IFilesMetadata;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Forbidden;
@@ -156,9 +157,7 @@ class MetadataPropPatchPluginTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider dataInvalidCoordinates
-	 */
+	#[DataProvider('dataInvalidCoordinates')]
 	public function testRefusesCoordinatesWhichCannotBeRead(string $coordinates): void {
 		$this->expectException(BadRequest::class);
 

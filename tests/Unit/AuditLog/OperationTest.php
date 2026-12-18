@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Photos\Tests\AuditLog;
 
 use OCA\Photos\AuditLog\Operation;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Test\TestCase;
 
 class OperationTest extends TestCase {
@@ -16,9 +17,7 @@ class OperationTest extends TestCase {
 		return array_map(static fn (Operation $operation): array => [$operation], Operation::cases());
 	}
 
-	/**
-	 * @dataProvider operationProvider
-	 */
+	#[DataProvider('operationProvider')]
 	public function testOperationIdIsValid(Operation $operation): void {
 		$this->assertMatchesRegularExpression('/^photos\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/', $operation->value);
 	}

@@ -17,6 +17,7 @@ use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IConfig;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -152,9 +153,7 @@ class ReverseGeoCoderServiceTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider dataCoordinatesInACity
-	 */
+	#[DataProvider('dataCoordinatesInACity')]
 	public function testAttributesCoordinatesToTheCityReachingThem(float $latitude, float $longitude, string $name, string $countryCode): void {
 		$this->expectDownloads(1);
 
@@ -178,9 +177,7 @@ class ReverseGeoCoderServiceTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider dataCoordinatesOutsideOfTheNextCity
-	 */
+	#[DataProvider('dataCoordinatesOutsideOfTheNextCity')]
 	public function testKeepsSeparatePlaces(float $latitude, float $longitude, string $name, string $countryCode): void {
 		$this->expectDownloads(1);
 

@@ -28,4 +28,4 @@ playwright-report/
 test-results/
 
 js/*hot-update.*
-tests/.phpunit.result.cache
+tests/Unit/.phpunit.cache

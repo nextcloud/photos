@@ -12,11 +12,10 @@ use OCA\Photos\Migration\Version30000Date20240417075405;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 class Version30000Date20240417075405Test extends TestCase {
 	protected IDBConnection $connection;
 
