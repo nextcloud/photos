@@ -17,6 +17,7 @@ OC.L10N.register(
     "Slideshow" : "Slayd şou",
     "Home" : "Ev",
     "General" : "Ümumi",
+    "Select all" : "Hamısıı seç",
     "Start slideshow" : "Slayd şouya başlayın",
     "Details" : "Detallar",
     "Confirm" : "Təsdiq edin"
