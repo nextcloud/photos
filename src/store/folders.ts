@@ -5,7 +5,6 @@
 
 import type { Folder, Node } from '@nextcloud/files'
 
-import { defaultRootPath } from '@nextcloud/files/dav'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { compareModificationTime } from '../utils/fileUtils.ts'
@@ -42,15 +41,14 @@ export const useFoldersStore = defineStore('folders', () => {
 	 * @param newFiles - Nodes to index
 	 */
 	function appendFoldersFiles(newFiles: Node[] = []): void {
-		const { nomediaPaths } = useFilesStore()
+		const { isNomediaPath } = useFilesStore()
 		const indexed = {}
 		newFiles
 			// TODO: Is this needed? .filter(file => !file.hidden)
 			.forEach((file) => {
 				// Ignore the file if the path is excluded
 				// TODO: Check that it works
-				if (nomediaPaths.some((nomediaPath) => file.path.startsWith(nomediaPath)
-					|| file.path.startsWith(`${defaultRootPath}${nomediaPath}`))) {
+				if (isNomediaPath(file.path)) {
 					return
 				}
 
