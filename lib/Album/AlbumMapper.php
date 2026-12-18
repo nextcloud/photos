@@ -14,6 +14,7 @@ use OCA\Photos\DB\FileSize;
 use OCA\Photos\Exception\AlreadyInAlbumException;
 use OCA\Photos\Filters\FiltersManager;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Comments\ICommentsManager;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IMimeTypeLoader;
@@ -30,6 +31,8 @@ class AlbumMapper {
 	public const TYPE_GROUP = 1;
 	public const TYPE_LINK = 3;
 
+	public const COMMENTS_OBJECT_TYPE = 'photos_album';
+
 	public function __construct(
 		private readonly IDBConnection $connection,
 		private readonly IMimeTypeLoader $mimeTypeLoader,
@@ -40,6 +43,7 @@ class AlbumMapper {
 		private readonly ISecureRandom $random,
 		private readonly FiltersManager $filtersManager,
 		private readonly IEventDispatcher $eventDispatcher,
+		private readonly ICommentsManager $commentsManager,
 	) {
 	}
 
@@ -183,6 +187,7 @@ class AlbumMapper {
 			'albumName' => $album?->getTitle(),
 			'owner' => $album?->getUserId(),
 		]));
+		$this->commentsManager->deleteCommentsAtObject(self::COMMENTS_OBJECT_TYPE, (string)$id);
 	}
 
 	/**
