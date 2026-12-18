@@ -3,8 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, test } from 'vitest'
+import { loadState } from '@nextcloud/initial-state'
+import { describe, expect, test, vi } from 'vitest'
 import { nameFilter } from './nameFilter.ts'
+
+vi.mock('@nextcloud/initial-state', () => ({
+	loadState: vi.fn((app: string, key: string, fallback: unknown) => fallback),
+}))
 
 /**
  * Extract the literals of the comparisons of a query.
@@ -29,19 +34,46 @@ describe('nameFilter', () => {
 		const query = await nameFilter.getQuery(['holidays'])
 
 		expect(query).toContain('<d:displayname/>')
+		expect(query).not.toContain('metadata-photos-caption')
 		expect(getLiterals(query)).toEqual(['%holidays%'])
 	})
 
-	test('trims the search terms and requires all of them to match', async () => {
-		const query = await nameFilter.getQuery([' holidays ', 'rome'])
+	test('also matches the description once the server can search it', () => {
+		vi.mocked(loadState).mockReturnValueOnce(true)
+
+		const query = nameFilter.getQuery(['beach', 'dog'])
+
+		expect(query.match(/<d:or>/g)).toHaveLength(2)
+		expect(query.match(/<d:displayname\/>/g)).toHaveLength(2)
+		expect(query.match(/<nc:metadata-photos-caption\/>/g)).toHaveLength(2)
+		expect(getLiterals(query)).toEqual(['%beach%', '%beach%', '%dog%', '%dog%'])
+	})
+
+	test('trims the search terms and requires all of them to match', () => {
+		const query = nameFilter.getQuery([' holidays ', 'rome'])
 
 		expect(query.startsWith('<d:and>')).toBe(true)
 		expect(getLiterals(query)).toEqual(['%holidays%', '%rome%'])
 	})
 
-	test('escapes the XML entities of the search term', async () => {
-		expect(getLiterals(await nameFilter.getQuery(['<a href="me & you">']))).toEqual([
-			'%&#x3C;a href=&#x22;me &#x26; you&#x22;&#x3E;%',
+	test('requires every word of a search term to match, in any order', () => {
+		vi.mocked(loadState).mockReturnValueOnce(true)
+
+		const query = nameFilter.getQuery(['beach  dog'])
+
+		expect(query.match(/<d:and>/g)).toHaveLength(1)
+		expect(query.match(/<d:or>/g)).toHaveLength(2)
+		expect(getLiterals(query)).toEqual(['%beach%', '%beach%', '%dog%', '%dog%'])
+	})
+
+	test('splits on any whitespace and ignores repeated words', () => {
+		expect(getLiterals(nameFilter.getQuery(['dog\ton the\nbeach Dog', 'the']))).toEqual(['%dog%', '%on%', '%the%', '%beach%'])
+	})
+
+	test('escapes the XML entities of the search term', () => {
+		expect(getLiterals(nameFilter.getQuery(['<a href="me&you">']))).toEqual([
+			'%&#x3C;a%',
+			'%href=&#x22;me&#x26;you&#x22;&#x3E;%',
 		])
 	})
 
