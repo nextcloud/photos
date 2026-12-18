@@ -104,7 +104,7 @@
 						v-if="videoPreviewPlaying"
 						ref="videoPreview"
 						class="file__layer file__layer--video"
-						:src="file.source"
+						:src="videoPreviewSources[videoPreviewSourceIndex]"
 						muted
 						loop
 						autoplay
@@ -114,6 +114,7 @@
 						preload="metadata"
 						aria-hidden="true"
 						tabindex="-1"
+						@loadedmetadata="onVideoPreviewMetadata"
 						@error="onVideoPreviewError" />
 				</template>
 			</div>
@@ -160,7 +161,7 @@ import { logger } from '../services/logger.ts'
 import { isCachedPreview } from '../services/PreviewService.js'
 import { getVideoDurationFromUrl, toPhotoTarget } from '../utils/fileUtils.ts'
 import { MAX_PIXEL_RATIO, observeSize, previewBox } from '../utils/previewSize.ts'
-import { isPreviewableVideoMime, playsVideoPreviews, VIDEO_PREVIEW_DELAY } from '../utils/videoPreview.ts'
+import { getVideoPreviewSources, getVideoRenditionUrl, playsVideoPreviews, VIDEO_PREVIEW_DELAY } from '../utils/videoPreview.ts'
 
 defineOptions({ inheritAttrs: false })
 
@@ -226,6 +227,9 @@ let shiftClick = false
 // shrinks keeps the preview it has rather than loading a smaller one.
 const tileSize = ref<Size>({ width: 0, height: 0 })
 let stopObservingSize = () => {}
+// Which of the sources of the video is played, moving on to the next one when
+// the browser fails to play it.
+const videoPreviewSourceIndex = ref(0)
 
 const photoTarget = computed<PhotoTarget>(() => toPhotoTarget(props.file))
 
@@ -266,7 +270,11 @@ const srcSmall = computed<string>(() => getItemURL(64, 64))
 
 const blurhash = computed<string | undefined>(() => props.file.attributes['metadata-blurhash'])
 
-const isPreviewableVideo = computed<boolean>(() => isPreviewableVideoMime(props.file.mime))
+const videoPreviewSources = computed<string[]>(() => getVideoPreviewSources(
+	props.file.mime,
+	props.file.source,
+	route?.params.token ? null : getVideoRenditionUrl(props.file.fileid, decodedEtag.value),
+))
 
 watch(() => props.file, async () => {
 	initialized.value = false
@@ -281,6 +289,7 @@ watch(() => props.file, async () => {
 	cancelPreview()
 	videoPreviewFailed.value = false
 	tileSize.value = { width: 0, height: 0 }
+	videoPreviewSourceIndex.value = 0
 
 	// Measured once the tile is laid out for the new file.
 	await nextTick()
@@ -387,7 +396,7 @@ function onErrorLarge() {
 // Start playing the video of a tile once the pointer has rested on it, which
 // is what keeps a sweep across the grid from loading every video it passes.
 function schedulePreview() {
-	if (!isPreviewableVideo.value || videoPreviewFailed.value || !playsVideoPreviews()) {
+	if (videoPreviewSources.value.length === 0 || videoPreviewFailed.value || !playsVideoPreviews()) {
 		return
 	}
 
@@ -420,7 +429,20 @@ function cancelPreview() {
 	videoPreviewPlaying.value = false
 }
 
+// A browser that cannot decode the picture of a video may still play its sound,
+// which would leave the tile black, so that counts as failing to play it.
+function onVideoPreviewMetadata() {
+	if (videoPreview.value?.videoWidth === 0) {
+		onVideoPreviewError()
+	}
+}
+
 function onVideoPreviewError() {
+	if (videoPreviewSourceIndex.value < videoPreviewSources.value.length - 1) {
+		videoPreviewSourceIndex.value++
+		return
+	}
+
 	videoPreviewFailed.value = true
 	videoPreviewPlaying.value = false
 }
