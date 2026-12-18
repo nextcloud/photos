@@ -4,10 +4,12 @@
  */
 
 import type { FilterOption } from '../../services/PhotosFilters/PhotosFilter.ts'
+import type { FilterOptionsEntry } from '../../services/PhotosFilters/optionGroups.ts'
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
+import { isHeading } from '../../services/PhotosFilters/optionGroups.ts'
 import PhotosFiltersInput from './PhotosFiltersInput.vue'
 
 const { getDateOptions, getPlaceOptions } = vi.hoisted(() => ({ getDateOptions: vi.fn(), getPlaceOptions: vi.fn() }))
@@ -21,10 +23,10 @@ vi.mock('../../services/PhotosFilters/index.ts', () => ({
 
 /** Stands for the select, listing the labels of its options. */
 const SelectStub = defineComponent({
-	props: { options: { type: Array<FilterOption<unknown>>, required: true } },
+	props: { options: { type: Array<FilterOptionsEntry>, required: true } },
 	emits: ['open'],
 	setup(props) {
-		return () => h('ul', props.options.map((option) => h('li', option.label)))
+		return () => h('ul', props.options.filter((option) => !isHeading(option)).map((option) => h('li', option.label)))
 	},
 })
 
