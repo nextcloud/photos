@@ -43,7 +43,7 @@ class AlbumMapper {
 		private readonly ISecureRandom $random,
 		private readonly FiltersManager $filtersManager,
 		private readonly IEventDispatcher $eventDispatcher,
-		private readonly ICommentsManager $commentsManager, 
+		private readonly ICommentsManager $commentsManager,
 	) {
 	}
 
