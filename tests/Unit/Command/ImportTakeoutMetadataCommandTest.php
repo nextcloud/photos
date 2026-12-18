@@ -63,7 +63,11 @@ class ImportTakeoutMetadataCommandTest extends TestCase {
 			->willReturnCallback(fn (Node $node): IFilesMetadata => $this->metadata[$node->getId()]);
 
 		$this->mediaPlaceManager = $this->createMock(MediaPlaceManager::class);
-		$this->mediaPlaceManager->method('getPlaceForMetadata')->willReturn('Paris');
+		$this->mediaPlaceManager->method('setPlaceForMetadata')
+			->willReturnCallback(function (IFilesMetadata $metadata): bool {
+				$metadata->setString(PlaceMetadataProvider::METADATA_KEY, 'Paris', true);
+				return true;
+			});
 
 		$this->commandTester = new CommandTester(new ImportTakeoutMetadataCommand(
 			$this->userManager,
@@ -200,7 +204,7 @@ class ImportTakeoutMetadataCommandTest extends TestCase {
 			PlaceMetadataProvider::METADATA_KEY => 'Somewhere',
 		]);
 
-		$this->mediaPlaceManager->expects($this->never())->method('getPlaceForMetadata');
+		$this->mediaPlaceManager->expects($this->never())->method('setPlaceForMetadata');
 
 		$this->runCommand([$photo, $this->createSidecar('IMG_1234.jpg.json')]);
 
