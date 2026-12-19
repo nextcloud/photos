@@ -104,6 +104,7 @@ export class MapPage {
 
 		for (let step = 0; step < 16; step++) {
 			if (await this.marker(name).count() > 0) {
+				await this.panMarkerIntoView(name)
 				await this.marker(name).click()
 				await viewer.waitForPhoto(name)
 				return viewer
@@ -121,9 +122,48 @@ export class MapPage {
 			await this.zoomIn()
 		}
 
+		await this.panMarkerIntoView(name)
 		await this.marker(name).click()
 		await viewer.waitForPhoto(name)
 		return viewer
+	}
+
+	/**
+	 * Drag the map until the marker is inside its visible area.
+	 *
+	 * A marker can sit outside the map viewport, e.g. after a zoom on another
+	 * cluster; clicking it would fail until the map brings it back in view.
+	 *
+	 * @param name - Name of the photo file
+	 */
+	private async panMarkerIntoView(name: string): Promise<void> {
+		const margin = 32
+
+		for (let step = 0; step < 12; step++) {
+			const mapBox = await this.map().boundingBox()
+			const markerBox = await this.marker(name).boundingBox()
+			if (mapBox === null || markerBox === null) {
+				return
+			}
+
+			const markerX = markerBox.x + markerBox.width / 2
+			const markerY = markerBox.y + markerBox.height / 2
+			const centerX = mapBox.x + mapBox.width / 2
+			const centerY = mapBox.y + mapBox.height / 2
+			const inside = markerX >= mapBox.x + margin && markerX <= mapBox.x + mapBox.width - margin
+				&& markerY >= mapBox.y + margin && markerY <= mapBox.y + mapBox.height - margin
+			if (inside) {
+				return
+			}
+
+			const dx = Math.max(mapBox.x + margin - centerX, Math.min(mapBox.x + mapBox.width - margin - centerX, centerX - markerX))
+			const dy = Math.max(mapBox.y + margin - centerY, Math.min(mapBox.y + mapBox.height - margin - centerY, centerY - markerY))
+			await this.page.mouse.move(centerX, centerY)
+			await this.page.mouse.down()
+			await this.page.mouse.move(centerX + dx, centerY + dy, { steps: 5 })
+			await this.page.mouse.up()
+			await this.page.waitForTimeout(300)
+		}
 	}
 
 	/**
