@@ -15,6 +15,7 @@ use OCA\Photos\Listener\AlbumCommentsEntityListener;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Comments\CommentsEntityEvent;
 use OCP\Comments\ICommentsManager;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IMimeTypeLoader;
 use OCP\IDBConnection;
 use OCP\IGroup;
@@ -66,6 +67,7 @@ class AlbumCommentsEntityListenerTest extends TestCase {
 			$this->createMock(IL10N::class),
 			$random,
 			$this->createMock(FiltersManager::class),
+			$this->createMock(IEventDispatcher::class),
 			$this->commentsManager,
 		);
 
