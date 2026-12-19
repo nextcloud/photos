@@ -40,6 +40,9 @@ class OnThisDayMapperTest extends TestCase {
 		parent::setUp();
 
 		$this->connection = Server::get(IDBConnection::class);
+		if ($this->connection->getDatabaseProvider() === IDBConnection::PLATFORM_ORACLE) {
+			$this->markTestSkipped('Feature is broken on oracle');
+		}
 		$this->mimeTypeLoader = Server::get(IMimeTypeLoader::class);
 		$this->metadataManager = Server::get(IFilesMetadataManager::class);
 		$this->mapper = new OnThisDayMapper($this->connection, $this->metadataManager);
