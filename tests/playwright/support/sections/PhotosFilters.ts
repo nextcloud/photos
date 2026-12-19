@@ -25,11 +25,15 @@ export class PhotosFilters {
 		public readonly page: Page,
 		/** The element the filters are rendered in. */
 		private readonly container: Locator,
+		/** Accessible name of the combobox offering the filters. */
+		private readonly inputName: string = 'Select filters',
+		/** Match string option names exactly, so a file name search does not match. */
+		private readonly exactOptionNames: boolean = false,
 	) {}
 
 	/** The combobox offering the available filters. */
 	public input(): Locator {
-		return this.container.getByRole('combobox', { name: 'Select filters' })
+		return this.container.getByRole('combobox', { name: this.inputName })
 	}
 
 	/**
@@ -42,7 +46,7 @@ export class PhotosFilters {
 	 * @param name - Label of the option
 	 */
 	public getOption(name: string | RegExp): Locator {
-		return this.page.getByRole('option', { name })
+		return this.page.getByRole('option', { name, exact: typeof name === 'string' && this.exactOptionNames })
 	}
 
 	/**

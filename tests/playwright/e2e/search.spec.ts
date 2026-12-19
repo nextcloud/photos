@@ -55,8 +55,7 @@ test.describe('Searching the timeline by file name', () => {
 		await timeline.search('20200101')
 		await expect(timeline.grid.getAllMedia()).toHaveCount(PHOTOS_OF_2020)
 
-		// The button is only offered while the field holds something, which is what
-		// makes it the affordance to clear the search with.
+		// The chip of the search is the affordance to clear it with.
 		await expect(timeline.clearSearchButton()).toBeVisible()
 		await timeline.clearSearch()
 
@@ -74,10 +73,11 @@ test.describe('Searching the timeline by file name', () => {
 		// more condition every photo of the listing has to meet.
 		await timeline.search(SINGLE_PHOTO_TERM)
 		await expect(timeline.grid.getAllMedia()).toHaveCount(1)
-		await expect(timeline.filters.getChips()).toHaveCount(1)
+		await expect(timeline.filters.getChips()).toHaveCount(2)
 
 		// And the two are dropped on their own, the date range outliving the term.
 		await timeline.clearSearch()
+		await expect(timeline.filters.getChips()).toHaveCount(1)
 		await expect(timeline.grid.getAllMedia()).toHaveCount(PHOTOS_OF_2019)
 	})
 
