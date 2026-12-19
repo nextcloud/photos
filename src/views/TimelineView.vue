@@ -209,12 +209,17 @@
 				<h2
 					v-if="isHeader"
 					:id="`file-picker-section-header-${file.id}`"
-					class="section-header">
+					class="section-header"
+					:class="{ 'section-header--with-events': eventsByMonth[file.id] !== undefined }">
 					<b>{{ formatMonth(file.id) }}</b>
 					{{ formatYear(file.id) }}
 				</h2>
+				<TimelineMonthEvents
+					v-if="isHeader && eventsByMonth[file.id] !== undefined"
+					:events="eventsByMonth[file.id]"
+					@select="filterByEvent" />
 				<FileComponent
-					v-else
+					v-if="!isHeader"
 					:file="files[file.id]"
 					:allowSelection="true"
 					:burstCount="burstCount(file.id)"
@@ -258,6 +263,7 @@
 <script setup lang="ts">
 import type { Collection } from '../services/collectionFetcher.ts'
 import type { Album } from '../store/albums.ts'
+import type { MonthEvent } from '../utils/calendarEvents.ts'
 import type { PhotoTarget } from '../utils/fileUtils.ts'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -292,12 +298,15 @@ import FileComponent from '../components/FileComponent.vue'
 import FilesListViewer from '../components/FilesListViewer.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
 import PhotosSourceLocationsSettings from '../components/Settings/PhotosSourceLocationsSettings.vue'
+import TimelineMonthEvents from '../components/TimelineMonthEvents.vue'
+import { useCalendarEvents } from '../composables/useCalendarEvents.ts'
 import { useFetchFiles } from '../composables/useFetchFiles.ts'
 import { useFilesByMonth } from '../composables/useFilesByMonth.ts'
 import { useFilesSelection } from '../composables/useFilesSelection.ts'
 import { useGridDensity } from '../composables/useGridDensity.ts'
 import { allMimes } from '../services/AllowedMimes.ts'
 import { downloadFiles } from '../services/downloadFiles.ts'
+import { dateRangeFilterId } from '../services/PhotosFilters/dateRangeFilter.ts'
 import { useCollectionsStore } from '../store/collections.ts'
 import { useFilesStore } from '../store/files.ts'
 import { useFilterStore } from '../store/filters.ts'
@@ -361,7 +370,6 @@ const files = computed(() => filesStore.files)
 // reachable from the viewer it opens.
 const { fileIdsByMonthUngrouped, burstStacks, fileIdsByMonth, monthsList } = useFilesByMonth(fetchedFileIds, files, true)
 
-// Selecting the tile of a run selects every photo of it: the photos folded
 // into it have no tile of their own to be picked from, and favoriting,
 // downloading or deleting a part of a burst would silently leave the rest
 // behind.
@@ -369,6 +377,7 @@ const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, s
 	() => monthsList.value.flatMap((month) => fileIdsByMonth.value[month]),
 	(fileId) => burstStacks.value[fileId]?.memberIds ?? [fileId],
 )
+const { eventsByMonth } = useCalendarEvents(monthsList, fetchedFileIds, files)
 
 const shouldFavoriteSelection = computed<boolean>(() => {
 	// Favorite all selection if at least one file is not in the favorites.
@@ -421,6 +430,11 @@ function getContent() {
 		onlyFavorites: props.onlyFavorites,
 		extraFilters: filtersQuery.value,
 	})
+}
+
+// Narrow the timeline down to the days of a calendar event.
+function filterByEvent(event: MonthEvent) {
+	selectedFilters.value[dateRangeFilterId] = [{ start: event.start, end: event.end }]
 }
 
 function onScrubberJump(month: string) {
@@ -561,6 +575,11 @@ onUnmounted(() => {
 		padding: calc(var(--default-grid-baseline) * 4);
 		margin-bottom: 0px;
 		padding-bottom: 0px;
+	}
+
+	// Hands the events line the room it takes, so the header keeps its height.
+	.section-header--with-events {
+		margin: calc(var(--default-grid-baseline) * 2) 0 0;
 	}
 
 	&__file-list {
