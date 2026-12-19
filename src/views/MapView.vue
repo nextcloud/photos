@@ -60,7 +60,6 @@ import type { PhotosMapMarkerHandle } from '../utils/mapMarkers.ts'
 
 import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-import { getViewer } from '@nextcloud/viewer'
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
@@ -70,6 +69,7 @@ import HeaderNavigation from '../components/HeaderNavigation.vue'
 import { useLoadedPhotos } from '../composables/useLoadedPhotos.ts'
 import { usePhotosMap } from '../composables/usePhotosMap.ts'
 import { isMapsInstalled } from '../services/IsMapsInstalled.ts'
+import { openInViewer } from '../services/viewerFilmstrip.ts'
 import { toLngLat } from '../utils/maplibre.ts'
 import { createPhotoMapMarker } from '../utils/mapMarkers.ts'
 
@@ -154,7 +154,7 @@ function getCoordinates(photo: PhotoFile): LatLng {
  * @param photo - The photo to open in the viewer
  */
 function openPhoto(photo: PhotoFile): void {
-	getViewer().open(geotaggedPhotos.value, photo)
+	openInViewer(geotaggedPhotos.value, photo)
 }
 
 /**
