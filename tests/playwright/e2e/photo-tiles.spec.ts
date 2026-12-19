@@ -129,6 +129,9 @@ test.describe('The hover of a photo tile', () => {
 			grid.getTile(NEIGHBOUR).boundingBox(),
 		])
 
+		// Bring the tiles into view first, so that hovering does not scroll the
+		// grid and move them after the boxes were taken.
+		await grid.getTile(PHOTO).scrollIntoViewIfNeeded()
 		const before = await boxes()
 
 		await grid.hoverTile(PHOTO)
