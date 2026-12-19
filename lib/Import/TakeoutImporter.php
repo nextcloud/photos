@@ -11,7 +11,6 @@ namespace OCA\Photos\Import;
 use OCA\Photos\AppInfo\Application;
 use OCA\Photos\Listener\ExifMetadataProvider;
 use OCA\Photos\Listener\OriginalDateTimeMetadataProvider;
-use OCA\Photos\Listener\PlaceMetadataProvider;
 use OCA\Photos\Service\MediaPlaceManager;
 use OCA\Photos\Service\TakeoutSidecarService;
 use OCP\Files\File;
@@ -170,11 +169,8 @@ class TakeoutImporter implements IImporter {
 		if ($gps !== null && $this->shouldReplaceGps($metadata, $gps, $force)) {
 			$metadata->setArray(ExifMetadataProvider::METADATA_KEY_GPS, $gps);
 
-			$place = $this->mediaPlaceManager->getPlaceForMetadata($metadata);
-			if ($place === null) {
-				$metadata->unset(PlaceMetadataProvider::METADATA_KEY);
-			} else {
-				$metadata->setString(PlaceMetadataProvider::METADATA_KEY, $place, true);
+			if (!$this->mediaPlaceManager->setPlaceForMetadata($metadata)) {
+				$this->mediaPlaceManager->unsetPlaceForMetadata($metadata);
 			}
 		}
 
