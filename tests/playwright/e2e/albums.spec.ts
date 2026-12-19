@@ -167,7 +167,8 @@ test.describe('The hero of an album', () => {
 
 		await expect(album.hero()).toBeVisible()
 		await expect(album.heroTitle()).toHaveText(ALBUM_NAME)
-		await expect(album.heroSubtitle()).toHaveText(`${ALBUM_PHOTOS.length} photos`)
+		// The date range follows the modification time of the uploaded files, which is the day of the run.
+		await expect(album.heroSubtitle()).toHaveText(new RegExp(`^[^·]+ · ${ALBUM_PHOTOS.length} photos$`))
 
 		// The cover is the last photo the album was given, which is one of the three
 		// that were added — the order they end up in is the server's to decide.
@@ -183,7 +184,7 @@ test.describe('The hero of an album', () => {
 		await album.setLocation('Lauris')
 		await album.open(ALBUM_NAME)
 
-		await expect(album.heroSubtitle()).toHaveText(`Lauris · ${ALBUM_PHOTOS.length} photos`)
+		await expect(album.heroSubtitle()).toHaveText(new RegExp(`^Lauris · [^·]+ · ${ALBUM_PHOTOS.length} photos$`))
 	})
 
 	test('lets the cover trail the page while it scrolls', async ({ photosApp }) => {
