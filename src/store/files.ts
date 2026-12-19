@@ -26,6 +26,7 @@ export type PhotoFile = File & {
 		'metadata-photos-original_date_time': number
 		'metadata-photos-size': { width: number, height: number }
 		'metadata-photos-gps'?: { latitude: string, longitude: string, altitude?: string }
+		/** Name of the place the photo was taken at, set by the server for geotagged images. */
 		'metadata-photos-place'?: string
 		/** GeoNames id of the place, when reverse geocoding is enabled. */
 		'metadata-photos-place-id'?: string
