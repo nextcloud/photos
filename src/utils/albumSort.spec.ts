@@ -6,7 +6,7 @@
 import type { Collection } from '../services/collectionFetcher.ts'
 
 import { describe, expect, test } from 'vitest'
-import { sortAlbumPhotos, sortAlbums } from './albumSort.ts'
+import { albumPhotosSortOptions, albumsSortOptions, sortAlbumPhotos, sortAlbums } from './albumSort.ts'
 
 /**
  * Build the parts of an album it is sorted by.
@@ -92,5 +92,22 @@ describe('sortAlbumPhotos', () => {
 		sortAlbumPhotos(fileIds, timestampOf, 'newest')
 
 		expect(fileIds).toEqual(['1', '2', '3'])
+	})
+})
+
+describe('sort options', () => {
+	test('offers the album orders', () => {
+		expect(albumsSortOptions().map(({ value }) => value)).toEqual(['recent', 'name', 'date'])
+	})
+
+	test('offers the album photo orders', () => {
+		expect(albumPhotosSortOptions().map(({ value }) => value)).toEqual(['oldest', 'newest'])
+	})
+
+	test('puts albums with an unreadable date range last', () => {
+		const broken = { basename: 'Broken', attributes: { dateRange: 'not json' } } as unknown as Collection
+		const sorted = sortAlbums(byFileName([broken, album('Dated', 100, 100)]), 'date')
+
+		expect(names(sorted)).toEqual(['Dated', 'Broken'])
 	})
 })

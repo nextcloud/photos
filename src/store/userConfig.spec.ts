@@ -5,16 +5,26 @@
 
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { configChangedEvent, useUserConfigStore } from './userConfig.ts'
+import { configChangedEvent, getFolder, useUserConfigStore } from './userConfig.ts'
 
-const { axios, emit, initialState } = vi.hoisted(() => ({
+const { axios, davClient, emit, initialState, logger, showError } = vi.hoisted(() => ({
 	axios: { put: vi.fn() },
+	davClient: { stat: vi.fn(), createDirectory: vi.fn() },
 	emit: vi.fn(),
 	initialState: {} as Record<string, string>,
+	logger: { debug: vi.fn(), fatal: vi.fn() },
+	showError: vi.fn(),
 }))
 
 vi.mock('@nextcloud/axios', () => ({ default: axios }))
-vi.mock('@nextcloud/dialogs', () => ({ showError: vi.fn() }))
+vi.mock('@nextcloud/dialogs', () => ({ showError }))
+vi.mock('../services/DavClient.ts', () => ({ davClient }))
+vi.mock('../services/logger.ts', () => ({ logger }))
+vi.mock('@nextcloud/files/dav', () => ({
+	defaultRootPath: '/dav',
+	getDefaultPropfind: vi.fn(),
+	resultToNode: (data: unknown) => data,
+}))
 vi.mock('@nextcloud/event-bus', () => ({ emit }))
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: (app: string, key: string, fallback: string) => initialState[key] ?? fallback,
@@ -96,5 +106,29 @@ describe('useUserConfigStore', () => {
 		expect(store.photosSourceFolders).toEqual(['/Photos', '/Camera'])
 		expect(axios.put).toHaveBeenCalledWith('/index.php/apps/photos/api/v1/config/photosSourceFolders', { value: '["/Photos","/Camera"]' })
 		expect(axios.put).toHaveBeenCalledWith('/index.php/apps/photos/api/v1/config/croppedLayout', { value: 'true' })
+	})
+})
+
+describe('getFolder', () => {
+	test('creates the folder when it does not exist yet', async () => {
+		davClient.stat.mockRejectedValueOnce({ response: { status: 404 } }).mockResolvedValueOnce({ data: { path: '/Photos' } })
+
+		await expect(getFolder('/Photos')).resolves.toEqual({ path: '/Photos' })
+		expect(davClient.createDirectory).toHaveBeenCalledWith('/dav/Photos/')
+	})
+
+	test('gives up quietly when the folder is forbidden', async () => {
+		davClient.stat.mockRejectedValueOnce({ response: { status: 403 } })
+
+		await expect(getFolder('/Photos')).rejects.toThrow("Couldn't fetch photos upload folder")
+		expect(showError).not.toHaveBeenCalled()
+	})
+
+	test('reports any other failure', async () => {
+		davClient.stat.mockRejectedValueOnce(new Error('network down'))
+
+		await expect(getFolder('/Photos')).rejects.toThrow("Couldn't fetch photos upload folder")
+		expect(showError).toHaveBeenCalled()
+		expect(logger.fatal).toHaveBeenCalled()
 	})
 })
