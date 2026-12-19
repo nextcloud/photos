@@ -154,16 +154,21 @@ class CaptionServiceTest extends TestCase {
 		$this->config['ai_captions_per_hour'] = 60;
 
 		$this->taskProcessingManager->expects($this->once())->method('scheduleTask');
+		$scheduled = [];
 		$this->jobList->expects($this->exactly(2))
 			->method('scheduleAfter')
-			->withConsecutive(
-				[GenerateCaptionJob::class, self::NOW + 60, ['userId' => 'alice', 'fileId' => self::FILE_ID]],
-				[GenerateCaptionJob::class, self::NOW + 120, ['userId' => 'alice', 'fileId' => self::FILE_ID]],
-			);
+			->willReturnCallback(function (...$arguments) use (&$scheduled): void {
+				$scheduled[] = $arguments;
+			});
 
 		$this->service->queue($this->photo());
 		$this->service->queue($this->photo());
 		$this->service->queue($this->photo());
+
+		$this->assertSame([
+			[GenerateCaptionJob::class, self::NOW + 60, ['userId' => 'alice', 'fileId' => self::FILE_ID]],
+			[GenerateCaptionJob::class, self::NOW + 120, ['userId' => 'alice', 'fileId' => self::FILE_ID]],
+		], $scheduled);
 	}
 
 	public function testQueueIgnoresFilesWithoutOwner(): void {
