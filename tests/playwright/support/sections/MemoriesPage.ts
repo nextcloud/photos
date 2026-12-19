@@ -107,7 +107,7 @@ export class MemoriesPage {
 	 * @return The viewer, showing the cover of the trip
 	 */
 	public async openTrip(index = 0): Promise<ViewerModal> {
-		await this.tripCards().nth(index).getByRole('button').click()
+		await this.tripCards().nth(index).locator('.memories__trip__button').click()
 
 		const viewer = new ViewerModal(this.page)
 		await expect(viewer.dialog()).toBeVisible()
