@@ -74,6 +74,7 @@ import FilesListViewer from '../FilesListViewer.vue'
 import { useFilesSelection } from '../../composables/useFilesSelection.ts'
 import { useCollectionsStore } from '../../store/collections.ts'
 import { useFilesStore } from '../../store/files.ts'
+import { openViewerFromTile } from '../../utils/viewerTransition.ts'
 
 const props = withDefaults(defineProps<{
 	collection?: Collection
@@ -102,7 +103,7 @@ const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, s
 const sortedCollectionFiles = computed(() => sortedCollectionFileIds.value.map((fileId) => files.value[fileId]))
 
 function openViewer(fileId: number): void {
-	getViewer().open(sortedCollectionFiles.value, files.value[fileId], { enableSidebar: false })
+	openViewerFromTile(fileId, () => getViewer().open(sortedCollectionFiles.value, files.value[fileId], { enableSidebar: false }))
 }
 
 /**
