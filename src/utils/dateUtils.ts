@@ -105,6 +105,15 @@ export function formatDate(date: Date): string {
 }
 
 /**
+ * Format a date as a day and a month, like *29 August*.
+ *
+ * @param date - The date to format.
+ */
+export function formatDayAndMonth(date: Date): string {
+	return getFormatter({ day: 'numeric', month: 'long' }).format(date)
+}
+
+/**
  * Format the time of a date, like *14:53*.
  *
  * @param date - The date to format the time of.
