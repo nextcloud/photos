@@ -86,6 +86,7 @@ describe('PublicAlbumContent slideshow', () => {
 	beforeEach(() => {
 		setActivePinia(createPinia())
 		open.mockReset()
+		open.mockImplementation(async () => new EventTarget())
 	})
 
 	test('plays the album in the viewer from its header', async () => {

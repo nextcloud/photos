@@ -63,7 +63,6 @@ import type { PhotoTarget } from '../../utils/fileUtils.ts'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
-import { getViewer } from '@nextcloud/viewer'
 import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { computed, onMounted, onUnmounted } from 'vue'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
@@ -72,6 +71,7 @@ import ImageMultipleOutline from 'vue-material-design-icons/ImageMultipleOutline
 import FileComponent from '../FileComponent.vue'
 import FilesListViewer from '../FilesListViewer.vue'
 import { useFilesSelection } from '../../composables/useFilesSelection.ts'
+import { openInViewer } from '../../services/viewerFilmstrip.ts'
 import { useCollectionsStore } from '../../store/collections.ts'
 import { useFilesStore } from '../../store/files.ts'
 
@@ -102,7 +102,7 @@ const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, s
 const sortedCollectionFiles = computed(() => sortedCollectionFileIds.value.map((fileId) => files.value[fileId]))
 
 function openViewer(fileId: number): void {
-	getViewer().open(sortedCollectionFiles.value, files.value[fileId], { enableSidebar: false })
+	openInViewer(sortedCollectionFiles.value, files.value[fileId], { enableSidebar: false })
 }
 
 /**
@@ -113,7 +113,7 @@ function startSlideshow(): void {
 		return
 	}
 
-	getViewer().open(sortedCollectionFiles.value, sortedCollectionFiles.value[0], { enableSidebar: false, startSlideshow: true })
+	openInViewer(sortedCollectionFiles.value, sortedCollectionFiles.value[0], { enableSidebar: false, startSlideshow: true })
 }
 
 function handleFileDeleted({ fileid }: Node): void {

@@ -73,6 +73,7 @@ describe('CollectionContent slideshow', () => {
 	beforeEach(() => {
 		setActivePinia(createPinia())
 		open.mockReset()
+		open.mockImplementation(async () => new EventTarget())
 	})
 
 	test('plays the collection in the viewer in the order of the grid', () => {
