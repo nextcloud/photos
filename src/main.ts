@@ -19,7 +19,8 @@ registerDavProperty('nc:metadata-photos-original_date_time')
 // Needed by the map view to place the photos, the timeline does not return the
 // property unless it is registered.
 registerDavProperty('nc:metadata-photos-gps')
-// Needed by the memories view to name the trips after their places.
+// Needed by the memories view to name the trips after their places and to
+// pair the photos taken at the same place.
 registerDavProperty('nc:metadata-photos-place')
 // Needed by the places filter to match photos to GeoNames place collections.
 registerDavProperty('nc:metadata-photos-place-id')
