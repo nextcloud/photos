@@ -11,7 +11,7 @@
 			path="/"
 			:title="rootTitle"
 			:rootTitle="rootTitle"
-			@refresh="loadPhotos">
+			@refresh="loadPhotos(true)">
 			<NcButton
 				v-if="isMapsInstalled"
 				:href="mapsAppUrl"
@@ -131,11 +131,7 @@ watch(map, (currentMap) => {
 	syncMarkers(geotaggedPhotos.value)
 })
 
-onMounted(() => {
-	if (photos.value.length === 0) {
-		loadPhotos()
-	}
-})
+onMounted(() => loadPhotos())
 
 onBeforeUnmount(() => {
 	clearMarkers()
