@@ -8,6 +8,7 @@ import type { TiledItem, TiledRow } from './TiledLayout.js'
 import { describe, expect, test } from 'vitest'
 import {
 	splitItemsInRows,
+	splitSectionInRows,
 } from './TiledLayout.js'
 
 const squareImage1 = {
@@ -98,5 +99,65 @@ const expectedLayout: TiledRow[] = [
 describe('TileLayout', () => {
 	test('Adding permissions', () => {
 		expect(splitItemsInRows(items, 2000)).toStrictEqual(expectedLayout)
+	})
+})
+
+describe('splitSectionInRows', () => {
+	test('lays out a section without groups like its items', () => {
+		expect(splitSectionInRows({ id: 'section', items }, 2000)).toStrictEqual(expectedLayout)
+	})
+
+	test('lets the groups share a row, each one labelled above its first item', () => {
+		const section = {
+			id: 'section',
+			items: [squareImage1, squareImage2, squareImage3],
+			groups: [
+				{ id: 'day1', items: [squareImage1, squareImage2] },
+				{ id: 'day2', items: [squareImage3] },
+			],
+		}
+
+		const rows = splitSectionInRows(section, 2000, 200, 32)
+
+		expect(rows).toHaveLength(1)
+		expect(rows[0].key).toBe('squareImage1-squareImage2-squareImage3')
+		expect(rows[0].height).toBe(252)
+		expect(rows[0].labelHeight).toBe(32)
+		expect(rows[0].items.map(({ height }) => height)).toStrictEqual([220, 220, 220])
+		expect(rows[0].labels).toStrictEqual([
+			{ groupId: 'day1', itemId: 'squareImage1', width: 352 },
+			{ groupId: 'day2', itemId: 'squareImage3', width: 176 },
+		])
+	})
+
+	test('labels a group in the row it starts in only', () => {
+		const section = {
+			id: 'section',
+			items: [squareImage1, squareImage2, squareImage3],
+			groups: [{ id: 'day1', items: [squareImage1, squareImage2, squareImage3] }],
+		}
+
+		const rows = splitSectionInRows(section, 450, 200, 32)
+
+		expect(rows.map(({ key, height, labels }) => ({ key, height, labels }))).toStrictEqual([
+			{ key: 'squareImage1-squareImage2', height: 313.25, labels: [{ groupId: 'day1', itemId: 'squareImage1', width: 450 }] },
+			{ key: 'squareImage3', height: 220, labels: undefined },
+		])
+	})
+
+	test('leaves out the label of an empty group', () => {
+		const section = {
+			id: 'section',
+			items: [squareImage1],
+			groups: [{ id: 'day1', items: [] }, { id: 'day2', items: [squareImage1] }],
+		}
+
+		expect(splitSectionInRows(section, 2000, 200, 32)[0].labels).toStrictEqual([{ groupId: 'day2', itemId: 'squareImage1', width: 176 }])
+	})
+
+	test('returns no row before the container is measured', () => {
+		const section = { id: 'section', items: [squareImage1], groups: [{ id: 'day1', items: [squareImage1] }] }
+
+		expect(splitSectionInRows(section, 0, 200, 32)).toStrictEqual([])
 	})
 })
