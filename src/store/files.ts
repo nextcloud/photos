@@ -177,6 +177,24 @@ export const useFilesStore = defineStore('files', () => {
 	}
 
 	/**
+	 * Flip the favorite mark of a photo, telling the user when it fails
+	 *
+	 * @param photo - Photo to update
+	 */
+	async function togglePhotoFavorite(photo: PhotoTarget): Promise<void> {
+		const favorite = !photo.favorite
+
+		try {
+			await setPhotoFavorite(photo, favorite)
+		} catch (error) {
+			logger.error('Error setting the favorite state of a photo', { error, filename: photo.basename })
+			showError(favorite
+				? t('photos', 'Failed to add {fileName} to the favorites', { fileName: photo.basename })
+				: t('photos', 'Failed to remove {fileName} from the favorites', { fileName: photo.basename }))
+		}
+	}
+
+	/**
 	 * Move a photo to the trash
 	 *
 	 * Photos of the folders view are not part of this store, so the file is
@@ -278,6 +296,7 @@ export const useFilesStore = defineStore('files', () => {
 		deleteFile,
 		updatePhotoMetadata,
 		setPhotoFavorite,
+		togglePhotoFavorite,
 		deletePhoto,
 		deleteFiles,
 		toggleFavoriteForFiles,

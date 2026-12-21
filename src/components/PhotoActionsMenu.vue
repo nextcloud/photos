@@ -186,16 +186,7 @@ function share(): void {
 }
 
 async function toggleFavorite(): Promise<void> {
-	const favorite = !props.photo.favorite
-
-	try {
-		await filesStore.setPhotoFavorite(props.photo, favorite)
-	} catch (error) {
-		logger.error('Error setting the favorite state of a photo', { error, filename: props.photo.basename })
-		showError(favorite
-			? t('photos', 'Failed to add {fileName} to the favorites', { fileName: props.photo.basename })
-			: t('photos', 'Failed to remove {fileName} from the favorites', { fileName: props.photo.basename }))
-	}
+	await filesStore.togglePhotoFavorite(props.photo)
 }
 
 async function addToAlbum(album: Album): Promise<void> {
