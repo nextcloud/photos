@@ -77,11 +77,13 @@
 										:file="item.node"
 										:allowSelection="false"
 										:cropped="croppedLayout"
+										:gridItemId="item.id"
 										@click="openViewer"
 										@deleted="onPhotoDeleted" />
 									<FolderComponent
 										v-else
 										:item="item.node"
+										:gridItemId="item.id"
 										:showShared="showShared" />
 								</li>
 							</template>
