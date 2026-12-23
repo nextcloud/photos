@@ -320,13 +320,6 @@ function clearMarkers(): void {
 }
 
 /**
- * Open a single photo in the viewer. Zoom in on a cluster until its photos
- * are told apart, or open them in the viewer when zooming in would not split it.
- *
- * The cluster is looked up from its first photo when clicked, as a marker is
- * kept for the cluster starting from the same photo even though its other
- * photos change with the zoom level and as the library loads.
- *
  * @param fileid - The first photo of the cluster of the clicked marker
  */
 function onMarkerClick(fileid: number): void {
@@ -363,9 +356,9 @@ function onMarkerClick(fileid: number): void {
 
 /**
  * @param photo - The photo to open in the viewer
- * @param gallery - The photos the viewer goes through, every geotagged one by default
+ * @param gallery - The photos the viewer goes through, only `photo` by default
  */
-function openPhoto(photo: PhotoFile, gallery: PhotoFile[] = geotaggedPhotos.value): void {
+function openPhoto(photo: PhotoFile, gallery: PhotoFile[] = [photo]): void {
 	getViewer().open(gallery, photo)
 }
 </script>
