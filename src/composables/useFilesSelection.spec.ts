@@ -97,4 +97,39 @@ describe('useFilesSelection', () => {
 		onFileSelectToggle({ id: 2, value: false, range: true })
 		expect(selectedFileIds.value).toEqual(['1'])
 	})
+
+	test('a section toggle selects and unselects its tiles and the files they stand for, leaving the rest', () => {
+		const expandFileId = (fileId: string) => (fileId === '2' ? ['2', '20'] : [fileId])
+		const { selectedFileIds, onFileSelectToggle, onSectionSelectToggle } = useFilesSelection(ORDERED, expandFileId)
+
+		onFileSelectToggle({ id: 5, value: true })
+		onSectionSelectToggle(['1', '2', '3'], true)
+		expect(selectedFileIds.value).toEqual(expect.arrayContaining(['1', '2', '20', '3', '5']))
+		expect(selectedFileIds.value).toHaveLength(5)
+
+		onSectionSelectToggle(['1', '2', '3'], false)
+		expect(selectedFileIds.value).toEqual(['5'])
+	})
+
+	test('the state of a section tells whether none, some or all of its files are selected', () => {
+		const expandFileId = (fileId: string) => (fileId === '2' ? ['2', '20'] : [fileId])
+		const { onFileSelectToggle, onSectionSelectToggle, sectionSelectionState } = useFilesSelection(ORDERED, expandFileId)
+		const section = ['1', '2']
+
+		expect(sectionSelectionState(section)).toBe('none')
+
+		onFileSelectToggle({ id: 1, value: true })
+		expect(sectionSelectionState(section)).toBe('some')
+
+		onSectionSelectToggle(section, true)
+		expect(sectionSelectionState(section)).toBe('all')
+	})
+
+	test('a selected section becomes the anchor for the next shift-click range', () => {
+		const { selectedFileIds, onSectionSelectToggle, onFileSelectToggle } = useFilesSelection(ORDERED)
+
+		onSectionSelectToggle(['1', '2'], true)
+		onFileSelectToggle({ id: 4, value: true, range: true })
+		expect(selectedFileIds.value).toEqual(['1', '2', '3', '4'])
+	})
 })
