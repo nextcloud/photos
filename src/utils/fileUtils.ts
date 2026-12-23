@@ -14,7 +14,7 @@ import {
 } from '@nextcloud/files'
 import { getRemoteURL, getRootPath, parsePermissions } from '@nextcloud/files/dav'
 import { getLanguage } from '@nextcloud/l10n'
-import { basename } from '@nextcloud/paths'
+import { basename, encodePath } from '@nextcloud/paths'
 import { generateUrl } from '@nextcloud/router'
 import { isNumber } from './numberUtils.js'
 
@@ -219,12 +219,12 @@ export function toViewerFileInfo(file: Node): ViewerFileInfo {
 	}
 
 	let filename = file.path
-	let source = file.source
+	let source = file.encodedSource
 	// Override the filename and source to allow deleting a file from the viewer.
 	// This is needed when the filename and source are related to the albums.
 	if (file.attributes['photos-collection-file-original-filename'] !== undefined) {
 		filename = file.attributes['photos-collection-file-original-filename']
-		source = getRemoteURL() + getRootPath() + filename
+		source = getRemoteURL() + encodePath(getRootPath() + filename)
 	}
 
 	return {
@@ -256,7 +256,7 @@ export function legacyToViewerFileInfo(file: FoldersNode) {
 		filename: file.filename,
 		mime: file.mime,
 		mtime: file.lastmod,
-		source: file.source,
+		source: legacyToPhotoFile(file).encodedSource,
 		hasPreview: file.hasPreview,
 		etag: file.etag,
 		permissions: file.permissions,

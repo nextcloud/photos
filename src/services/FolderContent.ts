@@ -7,6 +7,7 @@ import type { AxiosRequestConfig } from '@nextcloud/axios'
 
 import axios from '@nextcloud/axios'
 import { defaultRemoteURL, defaultRootPath } from '@nextcloud/files/dav'
+import { encodePath } from '@nextcloud/paths'
 import { generateUrl } from '@nextcloud/router'
 import allowedMimes from './AllowedMimes.js'
 
@@ -34,12 +35,12 @@ export default async function(path: string = '/', options: AxiosRequestConfig & 
 	const endpoint = generateUrl(`/apps/photos/api/v1/${options.shared ? 'shared' : 'albums'}`)
 
 	// fetch listing
-	const response = await axios.get(endpoint + path, options)
+	const response = await axios.get(endpoint + encodePath(path), options)
 	const list: FoldersNode[] = response.data
 		.map((data) => ({
 			...data,
 			filename: `${defaultRootPath}${data.filename}`,
-			source: decodeURI(defaultRemoteURL + `${defaultRootPath}${data.filename}`),
+			source: `${defaultRemoteURL}${defaultRootPath}${data.filename}`,
 		}))
 
 	// filter all the files and folders
