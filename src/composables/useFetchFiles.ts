@@ -23,7 +23,7 @@ import { useUserConfigStore } from '../store/userConfig.ts'
 import { SemaphoreWithPriority } from '../utils/semaphoreWithPriority.ts'
 import { useAbortController } from './useAbortController.ts'
 
-const numberOfImagesPerBatch = 200
+export const numberOfImagesPerBatch = 200
 
 /**
  * Fetch the photos of the library in batches into the store, and keep track

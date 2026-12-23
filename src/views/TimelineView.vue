@@ -33,7 +33,7 @@
 			path="/"
 			:title="rootTitle"
 			:rootTitle="rootTitle"
-			@refresh="resetFetchFilesState">
+			@refresh="refreshTimeline">
 			<div class="timeline__header__left">
 				<!-- TODO: UploadPicker -->
 				<NcActions
@@ -199,10 +199,10 @@
 			ref="fileList"
 			:containerElement="appContent"
 			class="timeline__file-list"
-			:class="{ 'timeline__file-list--with-scrubber': monthsList.length > 1 }"
+			:class="{ 'timeline__file-list--with-scrubber': scrubberMonths.length > 1 }"
 			:fileIdsBySection="fileIdsByMonth"
 			:sections="monthsList"
-			:loading="loadingFiles"
+			:loading="loadingFiles || loadingJump"
 			:baseHeight="tileBaseHeight"
 			:topInset="headerHeight"
 			:emptyMessage="emptyState.name"
@@ -210,7 +210,7 @@
 			:selectable="true"
 			:selectionActive="selectedFileIds.length > 0"
 			@needContent="getContent"
-			@currentSection="(month) => currentMonth = month"
+			@currentSection="onCurrentMonth"
 			@selectRectangle="onFileSelectRectangle"
 			@selectAll="selectAll">
 			<template v-if="onlyFavorites" #emptyIcon>
@@ -239,8 +239,8 @@
 		<!-- Drag-to-jump date navigation, hidden when there is only one
 			month - there is nothing to scrub then. -->
 		<DateScrubber
-			:months="monthsList"
-			:monthCounts="monthCounts"
+			:months="scrubberMonths"
+			:monthCounts="scrubberMonthCounts"
 			:currentMonth="scrubberMonth"
 			@jump="onScrubberJump" />
 
@@ -274,6 +274,7 @@
 
 <script setup lang="ts">
 import type { Collection } from '../services/collectionFetcher.ts'
+import type { TimelineMediaType } from '../services/TimelineDays.ts'
 import type { Album } from '../store/albums.ts'
 import type { PhotoFile } from '../store/files.ts'
 import type { PhotoTarget } from '../utils/fileUtils.ts'
@@ -283,8 +284,8 @@ import { t } from '@nextcloud/l10n'
 import { getViewer } from '@nextcloud/viewer'
 import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
 import NcActions from '@nextcloud/vue/components/NcActions'
@@ -316,14 +317,18 @@ import { useFetchFiles } from '../composables/useFetchFiles.ts'
 import { useFilesByMonth } from '../composables/useFilesByMonth.ts'
 import { useFilesSelection } from '../composables/useFilesSelection.ts'
 import { useGridDensity } from '../composables/useGridDensity.ts'
+import { useTimelineJump } from '../composables/useTimelineJump.ts'
 import { allMimes } from '../services/AllowedMimes.ts'
 import { downloadFiles } from '../services/downloadFiles.ts'
+import { logger } from '../services/logger.ts'
+import { fetchTimelineDays } from '../services/TimelineDays.ts'
 import { useCollectionsStore } from '../store/collections.ts'
 import { useFilesStore } from '../store/files.ts'
 import { useFilterStore } from '../store/filters.ts'
 import { configChangedEvent } from '../store/userConfig.ts'
 import { canDeleteOthers, photosToCompare } from '../utils/compareSelection.ts'
 import { formatMonth, formatYear } from '../utils/dateUtils.ts'
+import { closestLoadedMonth, mergeMonthCounts, monthCountsFromDays } from '../utils/timelineMonths.ts'
 
 const props = withDefaults(defineProps<{
 	onlyFavorites?: boolean
@@ -336,6 +341,7 @@ const props = withDefaults(defineProps<{
 	onThisDay: false,
 })
 
+const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
 
@@ -378,11 +384,29 @@ const appContent = document.getElementById('app-content-vue')
 // DateScrubber while the grid scrolls to it.
 const currentMonth = ref('')
 
+// Media counted by the days summary for the routes it covers. The summary
+// ignores favorites and "On this day", so those routes have none.
+const summaryMediaTypes: Record<string, TimelineMediaType> = {
+	all_media: 'all',
+	photos: 'photos',
+	videos: 'videos',
+}
+// File count per month of the whole library, empty without a summary.
+const libraryMonthCounts = ref<Record<string, number>>({})
+let libraryMonthCountsController: AbortController | null = null
+
+// Month picked in the scrubber while its files are being fetched.
+const jumpTargetMonth = ref('')
+// Increased on every scrubber jump, so that only the latest one scrolls.
+let jumpSequence = 0
+
 const files = computed(() => filesStore.files)
 
 // Photos taken in one go are shown as a single tile of the timeline, and are
 // reachable from the viewer it opens.
 const { fileIdsByMonthUngrouped, burstStacks, fileIdsByMonth, monthsList } = useFilesByMonth(fetchedFileIds, files, true)
+
+const { jumpActive, loadingJump, jumpToMonth, loadMoreAfterJump, cancelJump, forgetJumpFiles, resetJump } = useTimelineJump(fetchedFileIds, searchOptions)
 
 // Selecting the tile of a run selects every photo of it: the photos folded
 // into it have no tile of their own to be picked from, and favoriting,
@@ -401,8 +425,10 @@ const shouldFavoriteSelection = computed<boolean>(() => {
 // The selected photos, when they can be compared, or nothing.
 const selectionToCompare = computed(() => photosToCompare(selectedFileIds.value, files.value))
 
-// Photos of the timeline that are loaded, in the order they are shown.
-const timelinePhotos = computed(() => fetchedFileIds.value
+// Photos of the timeline that are loaded, in the order they are shown. Not
+// in fetch order, as jumps load months out of order.
+const timelinePhotos = computed(() => monthsList.value
+	.flatMap((month) => fileIdsByMonthUngrouped.value[month])
 	.map((fileId) => files.value[fileId])
 	.filter((file) => file !== undefined))
 
@@ -413,11 +439,22 @@ const monthCounts = computed<Record<string, number>>(() => {
 	return Object.fromEntries(entries.map(([month, fileIds]) => [month, fileIds.length]))
 })
 
-// The month the thumb of the scrubber sits on: the newest one while the grid
-// has not reported a month, or after the reported month was unloaded.
-const scrubberMonth = computed<string>(() => monthsList.value.includes(currentMonth.value)
-	? currentMonth.value
-	: monthsList.value[0] ?? '')
+// The summary does not apply the filters, so it only adds the months not
+// loaded yet to an unfiltered timeline.
+const scrubberMonthCounts = computed<Record<string, number>>(() => filtersQuery.value === ''
+	? mergeMonthCounts(libraryMonthCounts.value, monthCounts.value)
+	: monthCounts.value)
+
+const scrubberMonths = computed<string[]>(() => Object
+	.keys(scrubberMonthCounts.value)
+	.sort((month1, month2) => month1 > month2 ? -1 : 1))
+
+// The month the thumb of the scrubber sits on: the month being jumped to, else
+// the one the grid reports, else the newest one.
+const scrubberMonth = computed<string>(() => [jumpTargetMonth.value, currentMonth.value]
+	.find((month) => scrubberMonths.value.includes(month))
+	?? scrubberMonths.value[0]
+	?? '')
 
 const createAlbumButtonLabel = computed(() => {
 	if (Object.values(selectedFilters.value).some((values) => values.length > 0)) {
@@ -428,9 +465,51 @@ const createAlbumButtonLabel = computed(() => {
 })
 
 watch(filtersQuery, () => {
+	resetTimelineJump()
 	resetFetchFilesState()
 	getContent()
 })
+
+watch(() => route.path, resetTimelineJump)
+
+watch(() => route.name, () => {
+	libraryMonthCounts.value = {}
+	fetchLibraryMonthCounts()
+}, { immediate: true })
+
+// Drops the jump, including one still waiting for the pointer to rest.
+function resetTimelineJump() {
+	jumpSequence++
+	jumpTargetMonth.value = ''
+	resetJump()
+}
+
+// Keeps the previous counts until the new ones arrive, so the scrubber does
+// not shrink meanwhile.
+async function fetchLibraryMonthCounts(): Promise<void> {
+	libraryMonthCountsController?.abort()
+	const mediaType = summaryMediaTypes[String(route.name)]
+	if (mediaType === undefined) {
+		libraryMonthCounts.value = {}
+		return
+	}
+
+	const controller = new AbortController()
+	libraryMonthCountsController = controller
+	try {
+		libraryMonthCounts.value = monthCountsFromDays(await fetchTimelineDays(mediaType, controller.signal))
+	} catch (error) {
+		if (!controller.signal.aborted) {
+			logger.warn('Could not fetch the file count per day', { error })
+		}
+	}
+}
+
+function refreshTimeline() {
+	resetTimelineJump()
+	resetFetchFilesState()
+	fetchLibraryMonthCounts()
+}
 
 async function favoriteSelection(): Promise<void> {
 	await filesStore.toggleFavoriteForFiles(selectedFileIds.value, 1)
@@ -440,17 +519,54 @@ async function unFavoriteSelection(): Promise<void> {
 	await filesStore.toggleFavoriteForFiles(selectedFileIds.value, 0)
 }
 
-function getContent() {
-	fetchFiles({
+function searchOptions() {
+	return {
 		mimesType: props.mimesType,
 		onThisDay: props.onThisDay,
 		onlyFavorites: props.onlyFavorites,
 		extraFilters: filtersQuery.value,
-	})
+	}
 }
 
-function onScrubberJump(month: string) {
-	fileList.value?.scrollToSection(month)
+// After a jump to a month that was not loaded, the grid grows down from that
+// month instead of from the newest files.
+function getContent() {
+	if (jumpActive.value) {
+		loadMoreAfterJump()
+	} else {
+		fetchFiles(searchOptions())
+	}
+}
+
+function onCurrentMonth(month: string) {
+	currentMonth.value = month
+	jumpTargetMonth.value = ''
+}
+
+async function onScrubberJump(month: string) {
+	const sequence = ++jumpSequence
+	jumpTargetMonth.value = month
+
+	if (monthsList.value.includes(month)) {
+		cancelJump()
+		fileList.value?.scrollToSection(month)
+		return
+	}
+
+	// A drag emits a jump for every month it passes, only the month the
+	// pointer rests on is fetched.
+	await new Promise((resolve) => setTimeout(resolve, 150))
+	if (sequence !== jumpSequence || !await jumpToMonth(month) || sequence !== jumpSequence) {
+		if (sequence === jumpSequence) {
+			jumpTargetMonth.value = ''
+		}
+		return
+	}
+
+	await nextTick()
+	if (sequence === jumpSequence) {
+		fileList.value?.scrollToSection(closestLoadedMonth(month, monthsList.value))
+	}
 }
 
 /**
@@ -501,6 +617,7 @@ async function addSelectionToAlbum(album: Album) {
 // list of the photos this timeline fetched.
 function onPhotoDeleted(photo: PhotoTarget) {
 	onUncheckFiles([photo.fileid.toString()])
+	forgetJumpFiles([photo.fileid])
 	fetchedFileIds.value = fetchedFileIds.value.filter((fileId) => fileId !== photo.fileid)
 }
 
@@ -511,6 +628,7 @@ function onPhotoDeleted(photo: PhotoTarget) {
  */
 async function deleteFromTimeline(fileIds: string[]) {
 	onUncheckFiles(fileIds)
+	forgetJumpFiles(fileIds.map(Number))
 	fetchedFileIds.value = fetchedFileIds.value.filter((fileid) => !fileIds.includes(fileid.toString()))
 	await filesStore.deleteFiles(fileIds)
 }
@@ -539,7 +657,7 @@ async function keepComparedPhoto(photoToKeep: PhotoFile) {
 
 function handleUserConfigChange({ key }: { key: string }) {
 	if (key === 'photosSourceFolders') {
-		resetFetchFilesState()
+		refreshTimeline()
 	}
 }
 
@@ -572,6 +690,8 @@ onMounted(() => {
 onUnmounted(() => {
 	unsubscribe(configChangedEvent, handleUserConfigChange)
 	headerObserver?.disconnect()
+	resetTimelineJump()
+	libraryMonthCountsController?.abort()
 })
 </script>
 
