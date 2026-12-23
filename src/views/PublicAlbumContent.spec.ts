@@ -24,8 +24,13 @@ vi.mock('@nextcloud/viewer', () => ({ getViewer: () => ({ open }) }))
 vi.mock('@nextcloud/dialogs', () => ({ showError: vi.fn() }))
 vi.mock('vue-router', async (importOriginal) => ({
 	...await importOriginal<typeof VueRouter>(),
-	useRoute: () => ({ fullPath: '/' }),
+	useRoute: () => ({ fullPath: '/', meta: { rootTitle: () => 'Public album' } }),
 	useRouter: () => ({ push: vi.fn() }),
+}))
+vi.mock('@nextcloud/vue/components/NcBlurHash', () => ({
+	default: {
+		render: () => h('canvas'),
+	},
 }))
 vi.mock('../components/FileComponent.vue', () => ({ default: { render: () => h('div') } }))
 vi.mock('../components/FilesListViewer.vue', () => ({ default: { render: () => h('div') } }))
