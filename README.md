@@ -43,6 +43,12 @@ If you'd like to join, just go through the [issues list](https://github.com/next
 This app requires the [Viewer app](https://github.com/nextcloud/viewer) to be installed and enabled.
 Follow its development setup and then continue here.
 
+A development checkout also requires the PHP `exif` extension. Composer installs
+`woltlab/webp-exif`, which declares `ext-exif` as a platform requirement, so
+`composer install` fails when the extension is missing. This applies to the
+development dependencies even though the packaged app can handle environments
+where EXIF support is unavailable.
+
 1. ☁ Clone this into your `apps` folder of your Nextcloud.
 2. 👩‍💻 In a terminal, run the command `make dev-setup` to install the dependencies.
 3. 🏗 Then to build the Javascript whenever you make changes, run `make build-js`. To create a pull request use `make build-js-production`. Watch changes with: `make watch-js`.
