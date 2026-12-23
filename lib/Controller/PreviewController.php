@@ -166,7 +166,9 @@ class PreviewController extends Controller {
 			$response = new FileDisplayResponse($f, Http::STATUS_OK, [
 				'Content-Type' => $f->getMimeType(),
 			]);
-			$response->cacheFor(3600 * 24, false, true);
+			// Preview URLs include the file etag, so a preview can be cached by
+			// the browser for a week without becoming stale after edits.
+			$response->cacheFor(3600 * 24 * 7, false, true);
 			return $response;
 		} catch (NotFoundException) {
 			return new DataResponse([], Http::STATUS_NOT_FOUND);
