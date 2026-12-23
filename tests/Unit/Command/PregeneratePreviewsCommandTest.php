@@ -132,6 +132,123 @@ class PregeneratePreviewsCommandTest extends TestCase {
 		$this->assertStringContainsString('was not found', $tester->getDisplay());
 	}
 
+	public function testRequiresUserOrAll(): void {
+		$this->rootFolder->expects($this->never())->method('getUserFolder');
+		$this->jobList->expects($this->never())->method('add');
+
+		$tester = new CommandTester($this->command);
+		$status = $tester->execute([]);
+
+		$this->assertSame(1, $status);
+		$this->assertStringContainsString('Specify a user or use --all', $tester->getDisplay());
+	}
+
+	public function testRejectsUserTogetherWithAll(): void {
+		$this->rootFolder->expects($this->never())->method('getUserFolder');
+		$this->jobList->expects($this->never())->method('add');
+
+		$tester = new CommandTester($this->command);
+		$status = $tester->execute(['user' => 'alice', '--all' => true]);
+
+		$this->assertSame(1, $status);
+		$this->assertStringContainsString('Use either a user or --all', $tester->getDisplay());
+	}
+
+	public function testAllUsersQueuesEachUsersMedia(): void {
+		$alice = $this->createMock(IUser::class);
+		$alice->method('getUID')->willReturn('alice');
+		$bob = $this->createMock(IUser::class);
+		$bob->method('getUID')->willReturn('bob');
+
+		$aliceFolder = $this->createMock(IUserFolder::class);
+		$aliceFolder->method('searchByMime')->willReturnCallback(
+			fn (string $mimetype): array => $mimetype === 'image/jpeg' ? [$this->mediaFile(42)] : []
+		);
+		$bobFolder = $this->createMock(IUserFolder::class);
+		$bobFolder->method('searchByMime')->willReturnCallback(
+			fn (string $mimetype): array => $mimetype === 'video/mp4' ? [$this->mediaFile(43)] : []
+		);
+
+		$userManager = $this->createMock(IUserManager::class);
+		$userManager->method('callForAllUsers')->willReturnCallback(
+			function (\Closure $callback) use ($alice, $bob): void {
+				$callback($alice);
+				$callback($bob);
+			}
+		);
+		$rootFolder = $this->createMock(IRootFolder::class);
+		$rootFolder->method('getUserFolder')->willReturnMap([
+			['alice', $aliceFolder],
+			['bob', $bobFolder],
+		]);
+		$jobList = $this->createMock(IJobList::class);
+		$jobList->method('has')->willReturn(false);
+		$preview = $this->createMock(IPreview::class);
+		$preview->method('isAvailable')->willReturn(true);
+		$added = [];
+		$jobList->expects($this->exactly(2))->method('add')->willReturnCallback(
+			function (string $job, array $argument) use (&$added): void {
+				$this->assertSame(PregeneratePreviewsJob::class, $job);
+				$added[] = $argument;
+			}
+		);
+
+		$command = new PregeneratePreviewsCommand($rootFolder, $userManager, $jobList, $preview, $this->appConfig);
+		$tester = new CommandTester($command);
+		$status = $tester->execute(['--all' => true]);
+
+		$this->assertSame(0, $status);
+		$this->assertSame([
+			['userId' => 'alice', 'fileId' => 42],
+			['userId' => 'bob', 'fileId' => 43],
+		], $added);
+		$this->assertStringContainsString('Queued 1 preview pregeneration job(s) for user "alice"', $tester->getDisplay());
+		$this->assertStringContainsString('Queued 1 preview pregeneration job(s) for user "bob"', $tester->getDisplay());
+		$this->assertStringContainsString('Queued 2 preview pregeneration job(s) for 2 user(s)', $tester->getDisplay());
+	}
+
+	public function testAllUsersHonoursTotalLimit(): void {
+		$alice = $this->createMock(IUser::class);
+		$alice->method('getUID')->willReturn('alice');
+		$bob = $this->createMock(IUser::class);
+		$bob->method('getUID')->willReturn('bob');
+
+		$aliceFolder = $this->createMock(IUserFolder::class);
+		$aliceFolder->method('searchByMime')->willReturnCallback(
+			fn (string $mimetype): array => $mimetype === 'image/jpeg' ? [$this->mediaFile(42), $this->mediaFile(43)] : []
+		);
+		$bobFolder = $this->createMock(IUserFolder::class);
+		$bobFolder->method('searchByMime')->willReturnCallback(
+			fn (string $mimetype): array => $mimetype === 'image/jpeg' ? [$this->mediaFile(44)] : []
+		);
+
+		$userManager = $this->createMock(IUserManager::class);
+		$userManager->method('callForAllUsers')->willReturnCallback(
+			function (\Closure $callback) use ($alice, $bob): void {
+				$callback($alice);
+				$callback($bob);
+			}
+		);
+		$rootFolder = $this->createMock(IRootFolder::class);
+		$rootFolder->method('getUserFolder')->willReturnMap([
+			['alice', $aliceFolder],
+			['bob', $bobFolder],
+		]);
+		$jobList = $this->createMock(IJobList::class);
+		$jobList->method('has')->willReturn(false);
+		$preview = $this->createMock(IPreview::class);
+		$preview->method('isAvailable')->willReturn(true);
+		$jobList->expects($this->once())->method('add')
+			->with(PregeneratePreviewsJob::class, ['userId' => 'alice', 'fileId' => 42]);
+
+		$command = new PregeneratePreviewsCommand($rootFolder, $userManager, $jobList, $preview, $this->appConfig);
+		$tester = new CommandTester($command);
+		$status = $tester->execute(['--all' => true, '--limit' => '1']);
+
+		$this->assertSame(0, $status);
+		$this->assertStringContainsString('Queued 1 preview pregeneration job(s) for 1 user(s)', $tester->getDisplay());
+	}
+
 	public function testReportsDisabledPregeneration(): void {
 		$appConfig = $this->createMock(IAppConfig::class);
 		$appConfig->method('getValueBool')->willReturn(false);

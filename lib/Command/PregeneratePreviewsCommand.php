@@ -15,6 +15,7 @@ use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\IAppConfig;
 use OCP\IPreview;
+use OCP\IUser;
 use OCP\IUserManager;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -37,15 +38,21 @@ class PregeneratePreviewsCommand extends Command {
 	protected function configure(): void {
 		$this->setName('photos:pregenerate-previews')
 			->setDescription('Queue timeline preview generation for existing photos and videos of a user')
-			->addArgument('user', InputArgument::REQUIRED, 'User ID whose media library should be warmed')
-			->addOption('limit', null, InputOption::VALUE_REQUIRED, 'Maximum number of files to queue (0 = all)', '0');
+			->addArgument('user', InputArgument::OPTIONAL, 'User ID whose media library should be warmed')
+			->addOption('all', null, InputOption::VALUE_NONE, 'Warm all users instead of one user')
+			->addOption('limit', null, InputOption::VALUE_REQUIRED, 'Maximum number of files to queue in total (0 = all)', '0');
 	}
 
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
-		$userId = (string)$input->getArgument('user');
-		if ($this->userManager->get($userId) === null) {
-			$output->writeln("<error>User $userId was not found</error>");
+		$userId = $input->getArgument('user');
+		$allUsers = (bool)$input->getOption('all');
+		if ($allUsers && \is_string($userId) && $userId !== '') {
+			$output->writeln('<error>Use either a user or --all, not both</error>');
+			return 1;
+		}
+		if (!$allUsers && (!\is_string($userId) || $userId === '')) {
+			$output->writeln('<error>Specify a user or use --all</error>');
 			return 1;
 		}
 
@@ -55,6 +62,69 @@ class PregeneratePreviewsCommand extends Command {
 		}
 
 		$limit = max(0, (int)$input->getOption('limit'));
+
+		if ($allUsers) {
+			$totalQueued = 0;
+			$totalScanned = 0;
+			$usersScanned = 0;
+			$this->userManager->callForAllUsers(function (IUser $user) use (&$totalQueued, &$totalScanned, &$usersScanned, $limit, $output): void {
+				if ($limit > 0 && $totalQueued >= $limit) {
+					return;
+				}
+				$uid = $user->getUID();
+				$remaining = $limit > 0 ? $limit - $totalQueued : 0;
+				try {
+					[$queued, $scanned] = $this->queueForUser($uid, $remaining);
+				} catch (\Throwable $e) {
+					$output->writeln(\sprintf('<warning>Skipped user "%s": %s</warning>', $uid, $e->getMessage()));
+					return;
+				}
+				$usersScanned++;
+				$totalQueued += $queued;
+				$totalScanned += $scanned;
+				if ($queued > 0) {
+					$output->writeln(\sprintf('Queued %d preview pregeneration job(s) for user "%s".', $queued, $uid));
+				}
+			});
+
+			$output->writeln(\sprintf(
+				'Queued %d preview pregeneration job(s) for %d user(s) (%d media file(s) scanned).',
+				$totalQueued,
+				$usersScanned,
+				$totalScanned,
+			));
+			if ($totalQueued > 0) {
+				$output->writeln('The background job runner (cron) will generate the previews.');
+			}
+
+			return 0;
+		}
+
+		if ($this->userManager->get($userId) === null) {
+			$output->writeln("<error>User $userId was not found</error>");
+			return 1;
+		}
+
+		[$queued, $scanned] = $this->queueForUser($userId, $limit);
+		$output->writeln(\sprintf(
+			'Queued %d preview pregeneration job(s) for user "%s" (%d media file(s) scanned).',
+			$queued,
+			$userId,
+			$scanned,
+		));
+		if ($queued > 0) {
+			$output->writeln('The background job runner (cron) will generate the previews.');
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Queue preview jobs for one user's media files.
+	 *
+	 * @return array{0: int, 1: int} Number of queued jobs and scanned media files.
+	 */
+	private function queueForUser(string $userId, int $limit): array {
 		$userFolder = $this->rootFolder->getUserFolder($userId);
 		$seenFileIds = [];
 		$queued = 0;
@@ -83,21 +153,11 @@ class PregeneratePreviewsCommand extends Command {
 				$this->jobList->add(PregeneratePreviewsJob::class, $argument);
 				$queued++;
 				if ($limit > 0 && $queued >= $limit) {
-					break 2;
+					return [$queued, \count($seenFileIds)];
 				}
 			}
 		}
 
-		$output->writeln(\sprintf(
-			'Queued %d preview pregeneration job(s) for user "%s" (%d media file(s) scanned).',
-			$queued,
-			$userId,
-			\count($seenFileIds),
-		));
-		if ($queued > 0) {
-			$output->writeln('The background job runner (cron) will generate the previews.');
-		}
-
-		return 0;
+		return [$queued, \count($seenFileIds)];
 	}
 }

@@ -25,7 +25,7 @@ The Nextcloud Photos app is included in Nextcloud 18 and higher.
 Optional add-ons that make the Photos app even better:
 
 * Install [Recognize for Nextcloud](https://github.com/nextcloud/recognize) for AI-powered automatic face and object recognition. Includes automated tagging/categorizing.
-* Photos queues background generation of the timeline preview sizes (64, 256 and 1024 px) after uploads so tiles do not wait for on-demand preview generation. Run `occ photos:pregenerate-previews <user>` once to warm an existing library; disable it with `occ config:app:set photos pregenerate_previews --value=no`.
+* Photos queues background generation of the timeline preview sizes (64, 256 and 1024 px) after uploads so tiles do not wait for on-demand preview generation. Run `occ photos:pregenerate-previews <user>` (or `--all` for every user) once to warm an existing library; disable it with `occ config:app:set photos pregenerate_previews --value=no`.
 * Install the [preview generator](https://github.com/rullzer/previewgenerator) if pre-generating additional thumbnail sizes is desired.
 * Install [Imaginary](https://docs.nextcloud.com/server/latest/admin_manual/installation/server_tuning.html#previews) to speed up preview generation.
 
