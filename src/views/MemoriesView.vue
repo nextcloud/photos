@@ -122,8 +122,8 @@ const isMobile = useIsSmallMobile()
 const currentYear = new Date().getFullYear()
 const yearStatsLabel = t('photos', 'Your {year} in numbers', { year: String(currentYear) })
 
-// The trips are refined as more photos get loaded by the other views, so they
-// are built from whatever is already in the store instead of waiting a fetch.
+// The trips are refined as the library gets loaded batch by batch, so they are
+// built from whatever is already in the store instead of waiting for the end.
 const trips = computed<Trip[]>(() => detectTrips(photos.value))
 
 const yearRecap = computed<YearRecap | null>(() => buildYearRecap(photos.value))
@@ -132,11 +132,7 @@ const recapAriaLabel = computed<string>(() => yearRecap.value === null
 	? ''
 	: t('photos', 'Play a slideshow of your {year} highlights', { year: yearRecap.value.year }))
 
-onMounted(() => {
-	if (photos.value.length === 0) {
-		loadPhotos()
-	}
-})
+onMounted(() => loadPhotos())
 
 function startRecap(): void {
 	if (yearRecap.value === null) {

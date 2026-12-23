@@ -3,8 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { ElementHandle } from '@playwright/test'
+
 import { expect, test } from '../support/fixtures/photos-app.ts'
 import { NavigationEntry } from '../support/sections/PhotosNavigation.ts'
+import { ViewerModal } from '../support/sections/ViewerModal.ts'
 import { MEDIA_COUNT, MEDIA_FIXTURES } from '../support/utils/media.ts'
 
 test.describe('The map of a library', () => {
@@ -14,8 +17,10 @@ test.describe('The map of a library', () => {
 		await map.open()
 
 		await expect(map.map()).toBeVisible()
-		// Every fixture was taken with the location of the phone turned on.
-		await expect(map.markers()).toHaveCount(MEDIA_COUNT)
+		// Every fixture was taken with the location of the phone turned on, and
+		// nearby ones can share a marker at the initial zoom level.
+		await expect(map.markers().first()).toBeVisible()
+		await expect.poll(() => map.plottedPhotoCount()).toBe(MEDIA_COUNT)
 	})
 
 	test('loads the OpenFreeMap basemap', async ({ page, photosApp }) => {
@@ -34,10 +39,33 @@ test.describe('The map of a library', () => {
 		await map.open()
 		const viewer = await map.openMarker(MEDIA_FIXTURES[0])
 
-		// The viewer is handed every geotagged photo as its gallery, so it can be
-		// walked through from the one whose marker was clicked.
-		await expect(viewer.nextButton()).toBeVisible()
-		await expect(viewer.previousButton()).toBeVisible()
+		// A single photo is opened on its own, with nothing to go to.
+		await expect(viewer.nextButton()).toBeHidden()
+		await expect(viewer.previousButton()).toBeHidden()
+	})
+
+	test('clusters nearby photos when zoomed out, and expands them on click', async ({ photosApp }) => {
+		const { map } = photosApp
+
+		await map.open()
+		await map.zoomOutUntilClustered()
+
+		// The markers are redrawn while the map settles, so the click is retried
+		// on the current first cluster until one is hit.
+		let cluster: ElementHandle | null = null
+		let count = ''
+		await expect(async () => {
+			cluster = await map.clusterMarkers().first().elementHandle({ timeout: 1000 })
+			count = await cluster!.textContent() ?? ''
+			await cluster!.click({ timeout: 1000 })
+		}).toPass({ timeout: 15_000 })
+
+		// A cluster that can be split is zoomed in on, which removes its marker or
+		// leaves it with fewer photos, a stack that cannot opens the viewer.
+		const viewer = new ViewerModal(map.page)
+		await expect.poll(async () => await viewer.dialog().isVisible()
+			|| !await cluster!.evaluate((element) => element.isConnected)
+			|| await cluster!.textContent() !== count).toBe(true)
 	})
 
 	test('is reached from the navigation, and through the link it used to live under', async ({ page, photosApp }) => {

@@ -50,33 +50,98 @@ export class MapPage {
 		return this.map().locator('canvas.maplibregl-canvas')
 	}
 
-	/** The markers of the photos, which the map labels with their file name. */
+	/**
+	 * The photo and cluster markers currently drawn. Nearby photos share one
+	 * marker until the map is zoomed in far enough to tell them apart.
+	 */
 	public markers(): Locator {
 		return this.map().locator('.photos-map-marker')
 	}
 
+	/** Count badges of the markers that still hold more than one photo. */
+	public clusterBadges(): Locator {
+		return this.map().locator('.photos-map-marker__count')
+	}
+
+	/** Markers that still hold more than one photo. */
+	public clusterMarkers(): Locator {
+		return this.markers().filter({ has: this.page.locator('.photos-map-marker__count') })
+	}
+
 	/**
-	 * The marker of one photo. MapLibre markers carry the file name as their
-	 * title, which is the handle the map offers for picking one out.
+	 * Number of photos the markers currently drawn stand for: one per single
+	 * photo marker, and the count of each cluster.
+	 */
+	public async plottedPhotoCount(): Promise<number> {
+		const singles = await this.markers().count() - await this.clusterMarkers().count()
+		const counts = await this.clusterBadges().allTextContents()
+		return counts.reduce((sum, count) => sum + Number(count), singles)
+	}
+
+	/**
+	 * The marker of one photo. Markers of a single photo carry its file name as
+	 * their title, so this only matches once the photo stands on its own.
 	 *
 	 * @param name - Name of the photo file
 	 */
 	public marker(name: string): Locator {
-		return this.map().getByTitle(name)
+		return this.map().getByTitle(name, { exact: true })
 	}
 
 	/**
-	 * Open a photo through its marker.
+	 * Zoom the map in by one step through its keyboard shortcut.
+	 */
+	public async zoomIn(): Promise<void> {
+		await this.canvas().press('=')
+	}
+
+	/**
+	 * Zoom the map out by one step through its keyboard shortcut.
+	 */
+	public async zoomOut(): Promise<void> {
+		await this.canvas().press('-')
+	}
+
+	/**
+	 * Expand clusters until the named photo has its own marker, then open it.
+	 * Fails when a stack of photos that cannot be told apart opens the viewer
+	 * on another photo first.
 	 *
 	 * @param name - Name of the photo file
 	 * @return The viewer, showing that photo
 	 */
 	public async openMarker(name: string): Promise<ViewerModal> {
-		await this.marker(name).click()
-
 		const viewer = new ViewerModal(this.page)
+
+		await expect(async () => {
+			if (await this.marker(name).count() > 0 || await viewer.dialog().isVisible()) {
+				return
+			}
+			if (await this.clusterMarkers().count() > 0) {
+				await this.clusterMarkers().first().click()
+			} else {
+				await this.zoomIn()
+			}
+			throw new Error(`The marker of ${name} is not shown yet`)
+		}).toPass({ timeout: 30_000 })
+
+		if (!await viewer.dialog().isVisible()) {
+			await this.marker(name).click()
+		}
 		await viewer.waitForPhoto(name)
 		return viewer
+	}
+
+	/**
+	 * Zoom out until at least one marker holds more than one photo.
+	 */
+	public async zoomOutUntilClustered(): Promise<void> {
+		await expect(async () => {
+			if (await this.clusterBadges().count() === 0) {
+				await this.zoomOut()
+				throw new Error('No cluster is shown yet')
+			}
+		}).toPass({ timeout: 30_000 })
 	}
 
 	/** The button leading to the maps app, only offered when it is installed. */
