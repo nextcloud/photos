@@ -39,10 +39,9 @@ test.describe('The map of a library', () => {
 		await map.open()
 		const viewer = await map.openMarker(MEDIA_FIXTURES[0])
 
-		// The viewer is handed every geotagged photo as its gallery, so it can be
-		// walked through from the one whose marker was clicked.
-		await expect(viewer.nextButton()).toBeVisible()
-		await expect(viewer.previousButton()).toBeVisible()
+		// A single photo is opened on its own, with nothing to go to.
+		await expect(viewer.nextButton()).toBeHidden()
+		await expect(viewer.previousButton()).toBeHidden()
 	})
 
 	test('clusters nearby photos when zoomed out, and expands them on click', async ({ photosApp }) => {
