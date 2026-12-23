@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { getCanonicalLocale } from '@nextcloud/l10n'
+import { getCanonicalLocale, translate as t } from '@nextcloud/l10n'
 
 /**
  * `Intl.DateTimeFormat` instances are expensive to build, so the ones used on
@@ -133,4 +133,90 @@ export function formatTime(date: Date): string {
  */
 export function formatDateRange(start: Date, end: Date): string {
 	return getFormatter({ dateStyle: 'long' }).formatRange(start, end)
+}
+
+/** Largest UTC offset in use, in minutes (UTC+14 and UTC-12 are the extremes). */
+const MAX_UTC_OFFSET = 14 * 60
+
+/**
+ * Read a UTC offset as written in the EXIF `OffsetTime*` entries, like *+09:00*.
+ *
+ * @param value - Raw offset entry
+ * @return The offset in minutes east of UTC, `null` when it cannot be read
+ */
+export function parseUtcOffset(value: unknown): number | null {
+	if (typeof value !== 'string') {
+		return null
+	}
+
+	const match = value.trim().match(/^([+-])(\d{2}):?(\d{2})$/)
+	if (match === null) {
+		return null
+	}
+
+	const [, sign, hours, minutes] = match
+	const offset = Number(hours) * 60 + Number(minutes)
+	if (Number(minutes) >= 60 || offset > MAX_UTC_OFFSET) {
+		return null
+	}
+
+	return sign === '-' ? -offset : offset
+}
+
+/**
+ * Format a UTC offset, like *UTC+9* or *UTC-3:30*.
+ *
+ * @param offset - The offset in minutes east of UTC
+ */
+export function formatUtcOffset(offset: number): string {
+	if (offset === 0) {
+		return 'UTC'
+	}
+
+	const hours = Math.floor(Math.abs(offset) / 60)
+	const minutes = Math.abs(offset) % 60
+	return `UTC${offset < 0 ? '-' : '+'}${hours}${minutes === 0 ? '' : `:${pad(minutes)}`}`
+}
+
+/**
+ * Format the moment a photo was taken with its date and time, like *14 June
+ * 2024 at 09:12*.
+ *
+ * When the UTC offset of the place the photo was taken at is known, it is
+ * written as the wall clock time of that place followed by the offset, like *14
+ * June 2024 at 09:12 (UTC+9)*, instead of in the time zone of the viewer.
+ *
+ * @param date - The moment the photo was taken
+ * @param utcOffset - The offset in minutes east of UTC, `null` when unknown
+ */
+export function formatCaptureTime(date: Date, utcOffset: number | null = null): string {
+	const options: Intl.DateTimeFormatOptions = { dateStyle: 'long', timeStyle: 'short' }
+
+	if (utcOffset === null) {
+		return getFormatter(options).format(date)
+	}
+
+	// Shifting the moment by the offset and formatting it in UTC spells out the
+	// wall clock time at that offset, without relying on offset time zones.
+	const wallClock = new Date(date.getTime() + utcOffset * 60 * 1000)
+	return t('photos', '{dateTime} ({utcOffset})', {
+		dateTime: getFormatter({ ...options, timeZone: 'UTC' }).format(wallClock),
+		utcOffset: formatUtcOffset(utcOffset),
+	}, undefined, { escape: false, sanitize: false })
+}
+
+/**
+ * Keep a formatted time together with what follows it, like its day period
+ * and UTC offset, so a line only ever wraps before the time.
+ *
+ * @param dateTime - A formatted date and time, like *14 June 2024 at 9:12 AM (UTC+9)*
+ * @return The text with non-breaking spaces from the time on
+ */
+export function keepTimeTogether(dateTime: string): string {
+	const timeStart = dateTime.search(/\d{1,2}[:.]\d{2}/)
+	if (timeStart === -1) {
+		return dateTime
+	}
+
+	return dateTime.slice(0, timeStart) + dateTime.slice(timeStart).replace(/ /g, '\u00A0')
 }
