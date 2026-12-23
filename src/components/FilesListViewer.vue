@@ -6,7 +6,7 @@
 	<div
 		ref="root"
 		class="files-list-viewer"
-		:tabindex="selectable ? 0 : undefined"
+		:tabindex="selectable ? -1 : undefined"
 		@pointerdown="onPointerDown"
 		@keydown="onKeyDown">
 		<NcEmptyContent
@@ -29,7 +29,7 @@
 					:useWindow="useWindow"
 					:containerElement="containerElement"
 					:sections="tiledSections"
-					:headerHeight="sectionHeaderHeight"
+					:headerHeight="headerHeight"
 					:topInset="topInset"
 					@needContent="needContent"
 					@currentSection="onCurrentSection">
@@ -218,13 +218,16 @@ const itemsBySections = computed<{ id: string, items: TiledItem[] }[]>(() => {
 	return []
 })
 
+// A flat list of files has a single section, whose header is not rendered.
+const headerHeight = computed<number>(() => props.fileIds !== undefined ? 0 : props.sectionHeaderHeight)
+
 const photosCount = computed<number>(() => itemsBySections.value.map(({ items }) => items.length).reduce((total, length) => total + length, 0))
 
 const root = useTemplateRef<HTMLDivElement>('root')
 const tiledLayout = useTemplateRef<{ tiledSections: TiledSection[] }>('tiledLayout')
 const virtualScrolling = useTemplateRef<{ scrollContainer: HTMLElement | Window, scrollToSection: (key: string) => void }>('virtualScrolling')
 
-const tiles = computed(() => tileBoxes(tiledLayout.value?.tiledSections ?? [], props.sectionHeaderHeight))
+const tiles = computed(() => tileBoxes(tiledLayout.value?.tiledSections ?? [], headerHeight.value))
 
 const { rectangle, onPointerDown } = useRectangleSelection({
 	root,

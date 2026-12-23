@@ -5,6 +5,35 @@
 
 <template>
 	<NcAppSettingsShortcutsSection>
+		<NcHotkeyList :label="t('photos', 'Photo grid')">
+			<NcHotkey :label="t('photos', 'Move between photos')">
+				<template #hotkey>
+					<template v-for="(arrow, index) of ARROW_KEYS" :key="arrow">
+						<span v-if="index > 0" class="hotkey-separator">/</span>
+						<NcKbd :symbol="arrow" />
+					</template>
+				</template>
+			</NcHotkey>
+			<NcHotkey
+				:label="t('photos', 'Open the photo')"
+				hotkey="Enter" />
+			<NcHotkey
+				:label="t('photos', 'Select or deselect the photo')"
+				hotkey="Space" />
+			<NcHotkey :label="t('photos', 'Select photos while moving')">
+				<template #hotkey>
+					<NcKbd symbol="Shift" />
+					<span class="hotkey-separator">+</span>
+					<template v-for="(arrow, index) of ARROW_KEYS" :key="arrow">
+						<span v-if="index > 0" class="hotkey-separator">/</span>
+						<NcKbd :symbol="arrow" />
+					</template>
+				</template>
+			</NcHotkey>
+			<NcHotkey
+				:label="t('photos', 'Select all photos')"
+				hotkey="Control A" />
+		</NcHotkeyList>
 		<NcHotkeyList :label="t('photos', 'Slideshow')">
 			<NcHotkey
 				:label="t('photos', 'Previous photo')"
@@ -30,4 +59,13 @@ import { t } from '@nextcloud/l10n'
 import NcAppSettingsShortcutsSection from '@nextcloud/vue/components/NcAppSettingsShortcutsSection'
 import NcHotkey from '@nextcloud/vue/components/NcHotkey'
 import NcHotkeyList from '@nextcloud/vue/components/NcHotkeyList'
+import NcKbd from '@nextcloud/vue/components/NcKbd'
+
+const ARROW_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
 </script>
+
+<style scoped lang="scss">
+.hotkey-separator {
+	padding-inline: var(--default-grid-baseline);
+}
+</style>
