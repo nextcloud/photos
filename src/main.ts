@@ -10,6 +10,8 @@ import { createApp } from 'vue'
 import PhotosApp from './PhotosApp.vue'
 import { router } from './router/index.ts'
 
+import '@nextcloud/dialogs/style.css'
+
 registerDavProperty('nc:metadata-photos-size')
 registerDavProperty('nc:metadata-files-live-photo')
 registerDavProperty('nc:metadata-blurhash')
@@ -19,6 +21,8 @@ registerDavProperty('nc:metadata-photos-original_date_time')
 registerDavProperty('nc:metadata-photos-gps')
 // Needed by the memories view to name the trips after their places.
 registerDavProperty('nc:metadata-photos-place')
+// Needed by the places filter to match photos to GeoNames place collections.
+registerDavProperty('nc:metadata-photos-place-id')
 
 const app = createApp(PhotosApp)
 // several apps can share a page, and useId has to stay unique across them

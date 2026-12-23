@@ -25,10 +25,33 @@ use OCP\IConfig;
 
 class ReverseGeoCoderService {
 	public const CONFIG_DISABLE_PLACES = 'disable_places';
+	/** Number of inhabitants from which a place is a city that photos taken around it are attributed to. */
+	private const MAJOR_CITY_MIN_POPULATION = 100000;
+	/** Inhabitants per square kilometre a city is taken to have when estimating how far it reaches. */
+	private const MAJOR_CITY_DENSITY = 2500.0;
+	/** Bounds, in kilometres, of the estimated reach of a city. */
+	private const MAJOR_CITY_MIN_REACH = 5.0;
+	private const MAJOR_CITY_MAX_REACH = 15.0;
+	/** GeoNames feature code of a section of a populated place, such as a ward or a borough. */
+	private const FEATURE_CODE_SECTION = 'PPLX';
+	private const EARTH_RADIUS = 6371.0;
+	/**
+	 * Files of the cached cities list and of its k-d tree. The version in their
+	 * names is raised whenever their format changes, so that a list cached in
+	 * an older format is downloaded again rather than read.
+	 */
+	private const CITIES_FILE = 'cities1000.v2.csv';
+	private const KD_TREE_FILE = 'cities1000.v2.bin';
+	/** Files of the cities list cached in older formats. */
+	private const LEGACY_FILES = ['cities1000.csv', 'cities1000.bin'];
 	private ?ISimpleFolder $geoNameFolderCache = null;
 	private ?NearestSearch $fsSearcher = null;
 	/** @var array<int, string> */
 	private ?array $citiesMapping = null;
+	/** @var array<int, string> */
+	private ?array $countryCodesMapping = null;
+	/** @var list<array{id: int, latitude: float, longitude: float, countryCode: string, reach: float}> */
+	private ?array $majorCities = null;
 
 	public function __construct(
 		private readonly IAppData $appData,
@@ -37,10 +60,68 @@ class ReverseGeoCoderService {
 	) {
 	}
 
-	public function getPlaceForCoordinates(float $latitude, float $longitude): string {
+	/**
+	 * The city the coordinates are in, with the ISO 3166-1 alpha-2 code of its
+	 * country, or an empty code when the cities list carries none.
+	 *
+	 * The cities list also holds suburbs and districts, so the nearest entry is
+	 * often not the city a photo is associated with. Every city of at least
+	 * 100 000 inhabitants that is not itself a section of another place is
+	 * therefore given a reach: the radius of a disc holding its population at
+	 * 2 500 inhabitants per km², kept between 5 and 15 km. The coordinates
+	 * belong to the city whose reach covers them, and to the one they lie
+	 * deepest in, relative to its reach, when several do. That keeps a large
+	 * city next to a metropolis (Oakland, Potsdam) and a town beyond its reach
+	 * (Sintra, Versailles) themselves. Cities of another country than the
+	 * nearest entry are left out, and the nearest entry is used when no city
+	 * reaches the coordinates.
+	 *
+	 * @return array{id: int, name: string, countryCode: string}
+	 */
+	public function getPlaceForCoordinates(float $latitude, float $longitude): array {
 		$this->loadKdTree();
 		$result = $this->fsSearcher->search(new Point([$latitude, $longitude]), 1);
-		return $this->getPlaceNameForPlaceId($result[0]->getId());
+		$nearestId = $result[0]->getId();
+		$nearestPlace = $this->getPlaceForPlaceId($nearestId);
+		$majorCityId = $this->getMajorCityAround($latitude, $longitude, $nearestPlace['countryCode']);
+
+		return $this->getPlaceForPlaceId($majorCityId ?? $nearestId);
+	}
+
+	/**
+	 * The id of the city of the given country reaching the coordinates, the one
+	 * they lie deepest in when several do.
+	 */
+	private function getMajorCityAround(float $latitude, float $longitude, string $countryCode): ?int {
+		$this->loadCities();
+		$kilometresPerDegree = self::EARTH_RADIUS * M_PI / 180.0;
+		$bestId = null;
+		$bestDepth = 1.0;
+
+		foreach ($this->majorCities as $city) {
+			if ((float)abs($city['latitude'] - $latitude) * $kilometresPerDegree > $city['reach'] || $city['countryCode'] !== $countryCode) {
+				continue;
+			}
+
+			$depth = self::distance($latitude, $longitude, $city['latitude'], $city['longitude']) / $city['reach'];
+			if ($depth <= $bestDepth) {
+				$bestId = $city['id'];
+				$bestDepth = $depth;
+			}
+		}
+
+		return $bestId;
+	}
+
+	/**
+	 * Great-circle distance in kilometres.
+	 */
+	private static function distance(float $latitudeA, float $longitudeA, float $latitudeB, float $longitudeB): float {
+		$latitudeSine = sin(deg2rad($latitudeB - $latitudeA) / 2.0);
+		$longitudeSine = sin(deg2rad($longitudeB - $longitudeA) / 2.0);
+		$a = $latitudeSine * $latitudeSine + cos(deg2rad($latitudeA)) * cos(deg2rad($latitudeB)) * $longitudeSine * $longitudeSine;
+
+		return 2.0 * self::EARTH_RADIUS * asin(min(1.0, sqrt($a)));
 	}
 
 	private function geoNameFolder(): ISimpleFolder {
@@ -55,17 +136,48 @@ class ReverseGeoCoderService {
 		return $this->geoNameFolderCache;
 	}
 
-	private function getPlaceNameForPlaceId(int $placeId): string {
-		if ($this->citiesMapping === null) {
-			$this->downloadCities1000();
-			$cities1000 = $this->loadCities1000();
-			$this->citiesMapping = [];
-			foreach ($cities1000 as $city) {
-				$this->citiesMapping[$city['id']] = $city['name'];
-			}
+	/**
+	 * Read the names, the countries and the major cities from the cities list.
+	 */
+	private function loadCities(): void {
+		if ($this->citiesMapping !== null && $this->countryCodesMapping !== null && $this->majorCities !== null) {
+			return;
 		}
 
-		return $this->citiesMapping[$placeId];
+		$this->downloadCities1000();
+		$this->citiesMapping = [];
+		$this->countryCodesMapping = [];
+		$this->majorCities = [];
+		foreach ($this->loadCities1000() as $city) {
+			$this->citiesMapping[$city['id']] = $city['name'];
+			$this->countryCodesMapping[$city['id']] = $city['countryCode'];
+
+			if ($city['population'] < self::MAJOR_CITY_MIN_POPULATION || $city['featureCode'] === self::FEATURE_CODE_SECTION) {
+				continue;
+			}
+
+			$reach = sqrt((float)$city['population'] / (M_PI * self::MAJOR_CITY_DENSITY));
+			$this->majorCities[] = [
+				'id' => $city['id'],
+				'latitude' => $city['latitude'],
+				'longitude' => $city['longitude'],
+				'countryCode' => $city['countryCode'],
+				'reach' => max(self::MAJOR_CITY_MIN_REACH, min(self::MAJOR_CITY_MAX_REACH, $reach)),
+			];
+		}
+	}
+
+	/**
+	 * @return array{id: int, name: string, countryCode: string}
+	 */
+	private function getPlaceForPlaceId(int $placeId): array {
+		$this->loadCities();
+
+		return [
+			'id' => $placeId,
+			'name' => $this->citiesMapping[$placeId],
+			'countryCode' => $this->countryCodesMapping[$placeId],
+		];
 	}
 
 	public function arePlacesEnabled(): bool {
@@ -77,7 +189,7 @@ class ReverseGeoCoderService {
 	}
 
 	private function downloadCities1000(bool $force = false): void {
-		if (!$this->arePlacesEnabled() || ($this->geoNameFolder()->fileExists('cities1000.csv') && !$force)) {
+		if (!$this->arePlacesEnabled() || ($this->geoNameFolder()->fileExists(self::CITIES_FILE) && !$force)) {
 			return;
 		}
 
@@ -103,18 +215,18 @@ class ReverseGeoCoderService {
 		}
 
 		// Dump the txt file info into a smaller csv file.
-		$destinationStream = $this->geoNameFolder()->newFile('cities1000.csv')->write();
+		$destinationStream = $this->geoNameFolder()->newFile(self::CITIES_FILE)->write();
 		if ($destinationStream === false || !is_resource($destinationStream)) {
 			fclose($cities1000TxtStream);
 			$zip->close();
 			unlink($cities1000ZipTmpFileName);
-			throw new \Exception('Failed to open destination stream for cities1000.csv');
+			throw new \Exception('Failed to open destination stream for ' . self::CITIES_FILE);
 		}
 
 		try {
-			while (($fields = fgetcsv($cities1000TxtStream, 0, "\t")) !== false) {
-				if (count($fields) < 6) {
-					throw new \Exception('Malformed cities1000.txt row: expected at least 6 fields, got ' . count($fields));
+			while (($fields = fgetcsv($cities1000TxtStream, 0, "\t", '"', '\\')) !== false) {
+				if (count($fields) < 15) {
+					throw new \Exception('Malformed cities1000.txt row: expected at least 15 fields, got ' . count($fields));
 				}
 				$result = fputcsv(
 					$destinationStream,
@@ -123,7 +235,13 @@ class ReverseGeoCoderService {
 						'name' => $fields[1],
 						'latitude' => (float)$fields[4],
 						'longitude' => (float)$fields[5],
-					]
+						'countryCode' => $fields[8],
+						'population' => (int)$fields[14],
+						'featureCode' => $fields[7],
+					],
+					',',
+					'"',
+					'\\',
 				);
 				if ($result === false) {
 					throw new \Exception('Failed to write csv line to tmp stream');
@@ -137,40 +255,46 @@ class ReverseGeoCoderService {
 		}
 	}
 
-	private function loadCities1000(): array {
-		$csvStream = $this->geoNameFolder()->getFile('cities1000.csv')->read();
+	/**
+	 * The rows of the cached cities list, one at a time as the list is too
+	 * large to be held in memory along with what is built from it.
+	 *
+	 * @return \Generator<int, array{id: int, name: string, latitude: float, longitude: float, countryCode: string, population: int, featureCode: string}>
+	 */
+	private function loadCities1000(): \Generator {
+		$csvStream = $this->geoNameFolder()->getFile(self::CITIES_FILE)->read();
 		if ($csvStream === false || !is_resource($csvStream)) {
-			throw new \Exception('Failed to open cities1000.csv for reading.');
+			throw new \Exception('Failed to open ' . self::CITIES_FILE . ' for reading.');
 		}
-		$cities = [];
 
-		while (($fields = fgetcsv($csvStream, 0, ',', '"', '\\')) !== false) {
-			if (count($fields) < 4) {
-				fclose($csvStream);
-				throw new \Exception('Malformed cities1000.csv row: expected at least 4 fields, got ' . count($fields));
+		try {
+			while (($fields = fgetcsv($csvStream, 0, ',', '"', '\\')) !== false) {
+				if (count($fields) < 7) {
+					throw new \Exception('Malformed ' . self::CITIES_FILE . ' row: expected 7 fields, got ' . count($fields));
+				}
+				yield [
+					'id' => (int)$fields[0],
+					'name' => $fields[1],
+					'latitude' => (float)$fields[2],
+					'longitude' => (float)$fields[3],
+					'countryCode' => $fields[4],
+					'population' => (int)$fields[5],
+					'featureCode' => $fields[6],
+				];
 			}
-			$cities[] = [
-				'id' => (int)$fields[0],
-				'name' => $fields[1],
-				'latitude' => (float)$fields[2],
-				'longitude' => (float)$fields[3],
-			];
+		} finally {
+			fclose($csvStream);
 		}
-
-		fclose($csvStream);
-		return $cities;
 	}
 
 	public function buildKDTree($force = false): void {
-		if ($this->geoNameFolder()->fileExists('cities1000.bin') && !$force) {
+		if ($this->geoNameFolder()->fileExists(self::KD_TREE_FILE) && !$force) {
 			return;
 		}
 
 		$this->downloadCities1000($force);
-		$cities1000 = $this->loadCities1000();
-
 		$itemList = new ItemList(2);
-		foreach ($cities1000 as $city) {
+		foreach ($this->loadCities1000() as $city) {
 			$itemList->addItem(new Item($city['id'], [$city['latitude'], $city['longitude']]));
 		}
 		$tree = new KDTree($itemList);
@@ -180,8 +304,19 @@ class ReverseGeoCoderService {
 		$kdTreeTmpFileName = tempnam(sys_get_temp_dir(), 'nextcloud_photos_');
 		$persister->convert($tree, $kdTreeTmpFileName);
 		$kdTreeString = file_get_contents($kdTreeTmpFileName);
-		$this->geoNameFolder()->newFile('cities1000.bin', $kdTreeString);
+		$this->geoNameFolder()->newFile(self::KD_TREE_FILE, $kdTreeString);
 		unlink($kdTreeTmpFileName);
+	}
+
+	/**
+	 * Delete the cities list and k-d tree cached in older formats.
+	 */
+	public function removeLegacyFiles(): void {
+		foreach (self::LEGACY_FILES as $fileName) {
+			if ($this->geoNameFolder()->fileExists($fileName)) {
+				$this->geoNameFolder()->getFile($fileName)->delete();
+			}
+		}
 	}
 
 	private function loadKdTree(): void {
@@ -190,7 +325,7 @@ class ReverseGeoCoderService {
 		}
 
 		$this->buildKDTree();
-		$kdTreeFileContent = $this->geoNameFolder()->getFile('cities1000.bin')->getContent();
+		$kdTreeFileContent = $this->geoNameFolder()->getFile(self::KD_TREE_FILE)->getContent();
 		$kdTreeTmpFileName = tempnam(sys_get_temp_dir(), 'nextcloud_photos_');
 		file_put_contents($kdTreeTmpFileName, $kdTreeFileContent);
 		$fsTree = new FSKDTree($kdTreeTmpFileName, new ItemFactory());

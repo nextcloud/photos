@@ -8,6 +8,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import { waitForTimelineSearch } from '../utils/requests.ts'
 import { ViewerModal } from './ViewerModal.ts'
+import { YearStatsDialog } from './YearStatsDialog.ts'
 
 /** The memories view, showing the trips and the year recap of a library. */
 export class MemoriesPage {
@@ -38,6 +39,29 @@ export class MemoriesPage {
 	public emptyIllustration(): Locator {
 		// the image is used here as pure decoration so its wrapped in aria-hidden and thus byRole does not work here
 		return this.page.locator('.photos-illustration[aria-label="Memories illustration"]')
+	}
+
+	/**
+	 * The button of the header opening the numbers of a year.
+	 *
+	 * @param year - Year the button is about
+	 */
+	public yearStatsButton(year: number): Locator {
+		return this.page.getByRole('button', { name: `Your ${year} in numbers` })
+	}
+
+	/**
+	 * Open the numbers of a year.
+	 *
+	 * @param year - Year to open the numbers of
+	 * @return The dialog, once open
+	 */
+	public async openYearStats(year: number): Promise<YearStatsDialog> {
+		await this.yearStatsButton(year).click()
+
+		const yearStats = new YearStatsDialog(this.page, year)
+		await expect(yearStats.dialog()).toBeVisible()
+		return yearStats
 	}
 
 	/**

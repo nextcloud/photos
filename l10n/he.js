@@ -69,6 +69,7 @@ OC.L10N.register(
     "Add folder" : "הוספת תיקייה",
     "Home" : "בית",
     "General" : "כללי",
+    "Select all" : "בחר הכל",
     "Mark selection as favorite" : "סמן בחירה כ'מועדפים'",
     "Add selection to favorites" : "הוסף בחירה למועדפים",
     "Remove selection from favorites" : "הסר בחירה ממועדפים",

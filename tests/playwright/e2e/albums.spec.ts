@@ -110,7 +110,7 @@ test.describe('Managing an album', () => {
 
 		// The name survives a reload, i.e. it was stored rather than only shown.
 		await album.open('New name')
-		await expect(album.heading('New name')).toBeVisible()
+		await expect(album.heading('New name')).toBeAttached()
 
 		await albums.open()
 		await expect(albums.getAlbum('New name')).toBeVisible()

@@ -23,6 +23,28 @@
 			<h2 class="photos-navigation__title">
 				{{ path }}
 			</h2>
+			<div v-if="selectedFileIds.length > 0" class="photos-navigation__selection">
+				<NcButton
+					:aria-label="t('photos', 'Select all')"
+					@click="selectAll">
+					<template #icon>
+						<SelectAll />
+					</template>
+					<template v-if="!isMobile" #default>
+						{{ t('photos', 'Select all') }}
+					</template>
+				</NcButton>
+				<NcButton
+					:aria-label="t('photos', 'Unselect all')"
+					@click="resetSelection">
+					<template #icon>
+						<Close />
+					</template>
+					<template v-if="!isMobile" #default>
+						{{ t('photos', 'Unselect all') }}
+					</template>
+				</NcButton>
+			</div>
 		</div>
 		<div class="heading-subline">
 			{{ n('photos', '%n photo', '%n photos', fileIds.length) }}
@@ -38,7 +60,11 @@
 			:containerElement="appContent"
 			:fileIds="fileIds"
 			:baseHeight="isMobile ? 120 : 200"
-			:loading="loading">
+			:loading="loading"
+			:selectable="true"
+			:selectionActive="selectedFileIds.length > 0"
+			@selectRectangle="onFileSelectRectangle"
+			@selectAll="selectAll">
 			<template #default="{ file }">
 				<FileComponent
 					:file="files[file.id]"
@@ -62,9 +88,12 @@ import { computed, onBeforeMount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import ArrowLeft from 'vue-material-design-icons/ArrowLeft.vue'
+import Close from 'vue-material-design-icons/Close.vue'
+import SelectAll from 'vue-material-design-icons/SelectAll.vue'
 import TagOutline from 'vue-material-design-icons/TagOutline.vue'
 import FileComponent from '../components/FileComponent.vue'
 import FilesListViewer from '../components/FilesListViewer.vue'
@@ -85,8 +114,6 @@ const isMobile = useIsMobile()
 const filesStore = useFilesStore()
 const systemTagsStore = useSystemTagsStore()
 const { abortSignal } = useAbortController()
-const { selection, onFileSelectToggle, onUncheckFiles } = useFilesSelection()
-
 const error = ref<boolean | null>(null)
 const loading = ref(false)
 const appContent = document.getElementById('app-content-vue')
@@ -104,6 +131,8 @@ const tag = computed(() => tags.value[tagId.value])
 const fileIds = computed(() => (systemTagsStore.tagsFiles[tagId.value] ?? []).map(String))
 
 const isEmpty = computed(() => fileIds.value.length === 0)
+
+const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(() => fileIds.value.filter((fileId) => files.value[fileId] !== undefined))
 
 watch(() => props.path, () => {
 	fetchContent()
@@ -161,10 +190,17 @@ onBeforeMount(() => {
 	padding: 0 40px;
 	align-items: center;
 	max-width: 100%;
+	gap: 8px;
 
 	h2 {
 		padding: 0;
 		margin: 0;
+	}
+
+	&__selection {
+		display: flex;
+		gap: 4px;
+		margin-inline-start: auto;
 	}
 }
 

@@ -135,6 +135,7 @@ OC.L10N.register(
     "Upload folder" : "Dosar de încărcare",
     "General" : "General",
     "_%n photo_::_%n photos_" : ["%n fotografie","%n fotografii","%n de fotografii"],
+    "Select all" : "Selectează tot",
     "Unselect all" : "Deselectează tot",
     "Add photos to this album" : "Adaugă fotografii în acest album",
     "Manage collaborators for this album" : "Gestionează colaboratorii acestui album",

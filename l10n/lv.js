@@ -56,6 +56,7 @@ OC.L10N.register(
     "Add folder" : "Pievienot mapi",
     "Home" : "Sākums",
     "General" : "Vispārīgi",
+    "Select all" : "Atzīmēt visu",
     "Add photos to this album" : "Pievienot šim albumam fotoattēlus",
     "Open actions menu" : "Atvērt darbību izvēlni",
     "Edit album details" : "Labot albuma datus",

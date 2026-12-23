@@ -20,6 +20,9 @@ use OCP\IConfig;
 use OCP\IUserManager;
 
 class AutomaticPlaceMapperJob extends TimedJob {
+	public const CONFIG_MAPPING_DONE = 'lastPlaceMappingDone';
+	public const CONFIG_LAST_MAPPED_USER = 'lastPlaceMappedUser';
+
 	public function __construct(
 		ITimeFactory $time,
 		private readonly IConfig $config,
@@ -36,7 +39,7 @@ class AutomaticPlaceMapperJob extends TimedJob {
 
 	#[\Override]
 	protected function run($argument) {
-		$placeMappingDone = $this->config->getAppValue(Application::APP_ID, 'lastPlaceMappingDone', 'false');
+		$placeMappingDone = $this->config->getAppValue(Application::APP_ID, self::CONFIG_MAPPING_DONE, 'false');
 
 		if ($placeMappingDone === 'true') {
 			return;
@@ -47,7 +50,7 @@ class AutomaticPlaceMapperJob extends TimedJob {
 			return;
 		}
 
-		$lastMappedUser = $this->config->getAppValue(Application::APP_ID, 'lastPlaceMappedUser', '');
+		$lastMappedUser = $this->config->getAppValue(Application::APP_ID, self::CONFIG_LAST_MAPPED_USER, '');
 
 		if ($lastMappedUser === '') {
 			$lastMappedUser = $users[array_key_first($users)]->getUID();
@@ -70,10 +73,10 @@ class AutomaticPlaceMapperJob extends TimedJob {
 			}
 
 			$this->scanFilesForUser($user->getUID());
-			$this->config->setAppValue(Application::APP_ID, 'lastPlaceMappedUser', $user->getUID());
+			$this->config->setAppValue(Application::APP_ID, self::CONFIG_LAST_MAPPED_USER, $user->getUID());
 		}
 
-		$this->config->setAppValue(Application::APP_ID, 'lastPlaceMappingDone', 'true');
+		$this->config->setAppValue(Application::APP_ID, self::CONFIG_MAPPING_DONE, 'true');
 	}
 
 	private function scanFilesForUser(string $userId): void {

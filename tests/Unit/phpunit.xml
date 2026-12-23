@@ -3,14 +3,25 @@
  - SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  - SPDX-License-Identifier: MIT
 -->
-<phpunit bootstrap="bootstrap.php"
-		 verbose="true"
-		 convertDeprecationsToExceptions="true"
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		 bootstrap="bootstrap.php"
+		 cacheDirectory=".phpunit.cache"
+		 failOnDeprecation="true"
+		 failOnNotice="true"
 		 timeoutForSmallTests="900"
 		 timeoutForMediumTests="900"
 		 timeoutForLargeTests="900"
+		 xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/11.5/phpunit.xsd"
 		>
-	<testsuite name='Photos App Tests'>
-		<directory suffix='Test.php'>.</directory>
-	</testsuite>
+	<testsuites>
+		<testsuite name='Photos App Tests'>
+			<directory suffix='Test.php'>.</directory>
+		</testsuite>
+	</testsuites>
+	<!-- Notices only fail the run when raised by the app, not by the server. -->
+	<source restrictNotices="true">
+		<include>
+			<directory>../../lib</directory>
+		</include>
+	</source>
 </phpunit>

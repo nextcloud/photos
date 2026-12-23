@@ -95,6 +95,7 @@ OC.L10N.register(
     "Select the default upload location for your media" : "Selecione o local de upload padrão para sua mídia",
     "Upload folder" : "Pasta para uploads",
     "General" : "Geral",
+    "Select all" : "Selecionar tudo",
     "Unselect all" : "Remover seleção",
     "Add photos to this album" : "Adicionar fotos a este álbum",
     "Manage collaborators for this album" : "Gerenciar colaboradores para este álbum",

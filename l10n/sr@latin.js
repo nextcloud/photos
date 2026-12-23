@@ -11,6 +11,7 @@ OC.L10N.register(
     "No recommendations. Start typing." : "Nema preporuka. Započnite kucanje.",
     "Favorite" : "Omiljene",
     "Remove from favorites" : "Ukloni iz omiljenih",
+    "Add to favorites" : "Dodaj u omiljene",
     "Share" : "Deli",
     "Delete" : "Obriši",
     "Cancel" : "Poništi",

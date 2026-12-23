@@ -11,7 +11,18 @@
 			path="/"
 			:title="rootTitle"
 			:rootTitle="rootTitle"
-			@refresh="loadPhotos(true)" />
+			@refresh="loadPhotos">
+			<NcButton
+				:aria-label="isMobile ? yearStatsLabel : undefined"
+				@click="openYearStats">
+				<template #icon>
+					<ChartBar :size="20" />
+				</template>
+				<template v-if="!isMobile" #default>
+					{{ yearStatsLabel }}
+				</template>
+			</NcButton>
+		</HeaderNavigation>
 
 		<NcEmptyContent
 			v-if="trips.length === 0 && yearRecap === null"
@@ -86,11 +97,16 @@ import type { Trip, YearRecap } from '../services/memories.ts'
 
 import { n, t } from '@nextcloud/l10n'
 import { getViewer } from '@nextcloud/viewer'
+import { useIsSmallMobile } from '@nextcloud/vue/composables/useIsMobile'
+import { spawnDialog } from '@nextcloud/vue/functions/dialog'
 import { computed, onMounted } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import ChartBar from 'vue-material-design-icons/ChartBar.vue'
 import AnimatedNumber from '../components/AnimatedNumber.vue'
 import EmptyIllustration from '../components/EmptyIllustration.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
+import YearStatsDialog from '../components/YearStatsDialog.vue'
 import { useLoadedPhotos } from '../composables/useLoadedPhotos.ts'
 import { buildYearRecap, detectTrips } from '../services/memories.ts'
 import { formatDateRange as formatRange } from '../utils/dateUtils.ts'
@@ -101,6 +117,10 @@ defineProps<{
 }>()
 
 const { photos, loading, loadPhotos } = useLoadedPhotos()
+const isMobile = useIsSmallMobile()
+
+const currentYear = new Date().getFullYear()
+const yearStatsLabel = t('photos', 'Your {year} in numbers', { year: String(currentYear) })
 
 // The trips are refined as the library gets loaded batch by batch, so they are
 // built from whatever is already in the store instead of waiting for the end.
@@ -120,6 +140,10 @@ function startRecap(): void {
 	}
 
 	getViewer().open(yearRecap.value.highlights, yearRecap.value.highlights[0], { startSlideshow: true })
+}
+
+function openYearStats(): void {
+	spawnDialog(YearStatsDialog, { year: currentYear })
 }
 
 /**

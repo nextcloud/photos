@@ -30,6 +30,9 @@ export class AlbumPage {
 	/**
 	 * The heading naming the open album.
 	 *
+	 * While the hero of the album is on screen the header keeps it for screen
+	 * readers only, so it is expected to be there rather than to be visible.
+	 *
 	 * @param albumName - Name of the album
 	 */
 	public heading(albumName: string): Locator {
@@ -60,7 +63,7 @@ export class AlbumPage {
 	public async open(albumName: string): Promise<void> {
 		const listed = this.waitForContents(albumName)
 		await this.page.goto(`apps/photos/albums/${encodeURIComponent(albumName)}`)
-		await expect(this.heading(albumName)).toBeVisible()
+		await expect(this.heading(albumName)).toBeAttached()
 		await listed
 	}
 
@@ -136,7 +139,7 @@ export class AlbumPage {
 		await expectStored(await renamed, `rename the album to "${newName}"`)
 
 		await expect(form.dialog()).toHaveCount(0)
-		await expect(this.heading(newName)).toBeVisible()
+		await expect(this.heading(newName)).toBeAttached()
 	}
 
 	/**

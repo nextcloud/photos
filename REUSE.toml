@@ -52,3 +52,11 @@ path = ["js/maplibre-gl-worker-*.js", "js/maplibre-gl-worker-*.js.map"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = ["2023 MapLibre contributors", "2020 Mapbox"]
 SPDX-License-Identifier = "BSD-3-Clause"
+
+# The prebuilt maplibre-gl bundle includes @mapbox/tiny-sdf, which the
+# generated .license files cannot see. Check again when upgrading maplibre-gl.
+[[annotations]]
+path = ["js/maplibre-gl-*.chunk.mjs", "js/maplibre-gl-*.chunk.mjs.map"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2016-2024 Mapbox, Inc."
+SPDX-License-Identifier = "BSD-2-Clause"

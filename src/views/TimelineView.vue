@@ -28,6 +28,7 @@
 	<div v-else class="timeline">
 		<!-- Header -->
 		<HeaderNavigation
+			ref="headerNavigation"
 			key="navigation"
 			path="/"
 			:title="rootTitle"
@@ -110,6 +111,19 @@
 
 					<NcButton
 						v-if="selectedFileIds.length > 0"
+						:aria-label="t('photos', 'Select all')"
+						data-cy-header-action="select-all"
+						@click="selectAll">
+						<template #icon>
+							<SelectAll />
+						</template>
+						<template v-if="!isMobile" #default>
+							{{ t('photos', 'Select all') }}
+						</template>
+					</NcButton>
+
+					<NcButton
+						v-if="selectedFileIds.length > 0"
 						:aria-label="t('photos', 'Unselect all')"
 						data-cy-header-action="unselect-all"
 						@click="resetSelection">
@@ -156,6 +170,17 @@
 						</NcActionButton>
 
 						<NcActionButton
+							v-if="selectionToCompare.length > 0"
+							:closeAfterClick="true"
+							data-cy-header-action="compare-selection"
+							@click="comparedPhotos = selectionToCompare">
+							{{ t('photos', 'Compare') }}
+							<template #icon>
+								<Compare />
+							</template>
+						</NcActionButton>
+
+						<NcActionButton
 							:closeAfterClick="true"
 							:aria-label="t('photos', 'Delete selection')"
 							data-cy-header-action="delete-selection"
@@ -171,6 +196,7 @@
 		</HeaderNavigation>
 
 		<FilesListViewer
+			ref="fileList"
 			:containerElement="appContent"
 			class="timeline__file-list"
 			:class="{ 'timeline__file-list--with-scrubber': monthsList.length > 1 }"
@@ -178,10 +204,15 @@
 			:sections="monthsList"
 			:loading="loadingFiles"
 			:baseHeight="tileBaseHeight"
+			:topInset="headerHeight"
 			:emptyMessage="emptyState.name"
 			:emptyDescription="emptyState.description"
-			:scrollToSection="scrubberTarget"
-			@needContent="getContent">
+			:selectable="true"
+			:selectionActive="selectedFileIds.length > 0"
+			@needContent="getContent"
+			@currentSection="(month) => currentMonth = month"
+			@selectRectangle="onFileSelectRectangle"
+			@selectAll="selectAll">
 			<template v-if="onlyFavorites" #emptyIcon>
 				<StarOutline />
 			</template>
@@ -210,7 +241,7 @@
 		<DateScrubber
 			:months="monthsList"
 			:monthCounts="monthCounts"
-			:currentMonth="scrubberTarget || monthsList[0]"
+			:currentMonth="scrubberMonth"
 			@jump="onScrubberJump" />
 
 		<NcModal
@@ -232,12 +263,19 @@
 			@close="showAlbumPicker = false">
 			<AlbumPicker @albumPicked="addSelectionToAlbum" />
 		</NcModal>
+
+		<PhotoCompare
+			v-if="comparedPhotos.length > 0"
+			:photos="comparedPhotos"
+			@keep="keepComparedPhoto"
+			@close="comparedPhotos = []" />
 	</div>
 </template>
 
 <script setup lang="ts">
 import type { Collection } from '../services/collectionFetcher.ts'
 import type { Album } from '../store/albums.ts'
+import type { PhotoFile } from '../store/files.ts'
 import type { PhotoTarget } from '../utils/fileUtils.ts'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -245,7 +283,7 @@ import { t } from '@nextcloud/l10n'
 import { getViewer } from '@nextcloud/viewer'
 import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
@@ -255,10 +293,12 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
+import Compare from 'vue-material-design-icons/Compare.vue'
 import FolderAlertOutline from 'vue-material-design-icons/FolderAlertOutline.vue'
 import Play from 'vue-material-design-icons/Play.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import PlusBoxMultipleOutline from 'vue-material-design-icons/PlusBoxMultipleOutline.vue'
+import SelectAll from 'vue-material-design-icons/SelectAll.vue'
 import Star from 'vue-material-design-icons/Star.vue'
 import StarOutline from 'vue-material-design-icons/StarOutline.vue'
 import DeleteOutline from 'vue-material-design-icons/TrashCanOutline.vue'
@@ -270,6 +310,7 @@ import DateScrubber from '../components/DateScrubber.vue'
 import FileComponent from '../components/FileComponent.vue'
 import FilesListViewer from '../components/FilesListViewer.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
+import PhotoCompare from '../components/PhotoCompare.vue'
 import PhotosSourceLocationsSettings from '../components/Settings/PhotosSourceLocationsSettings.vue'
 import { useFetchFiles } from '../composables/useFetchFiles.ts'
 import { useFilesByMonth } from '../composables/useFilesByMonth.ts'
@@ -281,6 +322,7 @@ import { useCollectionsStore } from '../store/collections.ts'
 import { useFilesStore } from '../store/files.ts'
 import { useFilterStore } from '../store/filters.ts'
 import { configChangedEvent } from '../store/userConfig.ts'
+import { canDeleteOthers, photosToCompare } from '../utils/compareSelection.ts'
 import { formatMonth, formatYear } from '../utils/dateUtils.ts'
 
 const props = withDefaults(defineProps<{
@@ -319,16 +361,22 @@ const { selectedFilters, filtersQuery } = storeToRefs(filtersStore)
 
 const { gridDensity, tileBaseHeight, setGridDensity } = useGridDensity()
 const { fetchFiles, resetFetchFilesState, fetchedFileIds, loadingFiles, errorFetchingFiles } = useFetchFiles()
-const { selection, selectedFileIds, onUncheckFiles, resetSelection } = useFilesSelection()
 
 const newAlbumButton = useTemplateRef<InstanceType<typeof NcButton>>('newAlbumButton')
+const fileList = useTemplateRef<InstanceType<typeof FilesListViewer>>('fileList')
+const headerNavigation = useTemplateRef<InstanceType<typeof HeaderNavigation>>('headerNavigation')
+// Height of the header, which stays stuck above the grid while it scrolls.
+const headerHeight = ref(0)
+let headerObserver: ResizeObserver | undefined
 
 const showAlbumCreationForm = ref(false)
 const showAlbumPicker = ref(false)
+// Photos shown side by side, empty while no comparison is open.
+const comparedPhotos = shallowRef<PhotoFile[]>([])
 const appContent = document.getElementById('app-content-vue')
-// Month section the user picked in the DateScrubber, forwarded to
-// FilesListViewer's `scrollToSection`. Empty means no override.
-const scrubberTarget = ref('')
+// Month section at the top of the grid, or the one picked in the
+// DateScrubber while the grid scrolls to it.
+const currentMonth = ref('')
 
 const files = computed(() => filesStore.files)
 
@@ -336,10 +384,22 @@ const files = computed(() => filesStore.files)
 // reachable from the viewer it opens.
 const { fileIdsByMonthUngrouped, burstStacks, fileIdsByMonth, monthsList } = useFilesByMonth(fetchedFileIds, files, true)
 
+// Selecting the tile of a run selects every photo of it: the photos folded
+// into it have no tile of their own to be picked from, and favoriting,
+// downloading or deleting a part of a burst would silently leave the rest
+// behind.
+const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(
+	() => monthsList.value.flatMap((month) => fileIdsByMonth.value[month]),
+	(fileId) => burstStacks.value[fileId]?.memberIds ?? [fileId],
+)
+
 const shouldFavoriteSelection = computed<boolean>(() => {
 	// Favorite all selection if at least one file is not in the favorites.
 	return selectedFileIds.value.some((fileId) => files.value[fileId].attributes.favorite === 0)
 })
+
+// The selected photos, when they can be compared, or nothing.
+const selectionToCompare = computed(() => photosToCompare(selectedFileIds.value, files.value))
 
 // Photos of the timeline that are loaded, in the order they are shown.
 const timelinePhotos = computed(() => fetchedFileIds.value
@@ -352,6 +412,12 @@ const monthCounts = computed<Record<string, number>>(() => {
 	const entries = Object.entries(fileIdsByMonthUngrouped.value)
 	return Object.fromEntries(entries.map(([month, fileIds]) => [month, fileIds.length]))
 })
+
+// The month the thumb of the scrubber sits on: the newest one while the grid
+// has not reported a month, or after the reported month was unloaded.
+const scrubberMonth = computed<string>(() => monthsList.value.includes(currentMonth.value)
+	? currentMonth.value
+	: monthsList.value[0] ?? '')
 
 const createAlbumButtonLabel = computed(() => {
 	if (Object.values(selectedFilters.value).some((values) => values.length > 0)) {
@@ -383,22 +449,23 @@ function getContent() {
 	})
 }
 
-// FilesListViewer scrolls on its `scrollToSection` prop, so stashing
-// the month is all there is to do.
 function onScrubberJump(month: string) {
-	scrubberTarget.value = month
+	fileList.value?.scrollToSection(month)
 }
 
-// Selecting the tile of a run selects every photo of it: the photos folded
-// into it have no tile of their own to be picked from, and favoriting,
-// downloading or deleting a part of a burst would silently leave the rest
-// behind.
-function onFileSelectToggle({ id, value }: { id: number, value: boolean }): void {
-	const fileIds = burstStacks.value[id]?.memberIds ?? [String(id)]
-	for (const fileId of fileIds) {
-		selection.value[fileId] = value
+/**
+ * Measure the header, and keep measuring it while it is rendered.
+ *
+ * @param element - The header, undefined while it is not rendered
+ */
+function observeHeader(element: HTMLElement | undefined) {
+	headerObserver?.disconnect()
+	if (element !== undefined) {
+		headerObserver?.observe(element)
 	}
 }
+
+watch(() => headerNavigation.value?.$el as HTMLElement | undefined, observeHeader)
 
 // How many photos the tile of a photo stands for, one being itself.
 function burstCount(fileId: string): number {
@@ -437,12 +504,37 @@ function onPhotoDeleted(photo: PhotoTarget) {
 	fetchedFileIds.value = fetchedFileIds.value.filter((fileId) => fileId !== photo.fileid)
 }
 
-async function deleteSelection() {
-	// Need to store the file ids so it is not changed before the deleteFiles call.
-	const fileIds = selectedFileIds.value
+/**
+ * Move files to the trash, and take them out of the timeline and the selection.
+ *
+ * @param fileIds - Ids of the files to delete
+ */
+async function deleteFromTimeline(fileIds: string[]) {
 	onUncheckFiles(fileIds)
 	fetchedFileIds.value = fetchedFileIds.value.filter((fileid) => !fileIds.includes(fileid.toString()))
 	await filesStore.deleteFiles(fileIds)
+}
+
+async function deleteSelection() {
+	await deleteFromTimeline(selectedFileIds.value)
+}
+
+/**
+ * Close the comparison, and move every photo of it but one to the trash.
+ *
+ * @param photoToKeep - The photo to keep
+ */
+async function keepComparedPhoto(photoToKeep: PhotoFile) {
+	const photos = comparedPhotos.value
+	comparedPhotos.value = []
+
+	if (!canDeleteOthers(photos, photoToKeep)) {
+		return
+	}
+
+	await deleteFromTimeline(photos
+		.filter((photo) => photo.fileid !== photoToKeep.fileid)
+		.map((photo) => photo.fileid.toString()))
 }
 
 function handleUserConfigChange({ key }: { key: string }) {
@@ -471,10 +563,15 @@ onBeforeRouteLeave(() => {
 
 onMounted(() => {
 	subscribe(configChangedEvent, handleUserConfigChange)
+	headerObserver = new ResizeObserver(([entry]) => {
+		headerHeight.value = entry.target.getBoundingClientRect().height
+	})
+	observeHeader(headerNavigation.value?.$el)
 })
 
 onUnmounted(() => {
 	unsubscribe(configChangedEvent, handleUserConfigChange)
+	headerObserver?.disconnect()
 })
 </script>
 

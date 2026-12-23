@@ -10,6 +10,10 @@ on: pull_request
 permissions:
   contents: read
 
+concurrency:
+  group: node-dist-unchanged-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   changed_files:
     runs-on: ubuntu-latest-low

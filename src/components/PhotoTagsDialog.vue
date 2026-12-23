@@ -54,8 +54,9 @@ import type { PhotoTag } from '../services/PhotoTagService.ts'
 import type { PhotoTarget } from '../utils/fileUtils.ts'
 
 import { showError } from '@nextcloud/dialogs'
+import { emit as emitEvent } from '@nextcloud/event-bus'
 import { translate as t } from '@nextcloud/l10n'
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
@@ -68,6 +69,7 @@ import {
 	createTag,
 	fetchAllTags,
 	fetchTagsForFile,
+	fileTagsChangedEvent,
 	isTagNameTaken,
 	unassignTagFromFile,
 } from '../services/PhotoTagService.ts'
@@ -89,8 +91,30 @@ const assignedTagIds = ref<string[]>([])
 /** Tags of a request that is still on its way, which cannot be toggled again. */
 const busyTagIds = ref<string[]>([])
 const newTagName = ref('')
+let tagsChanged = false
+let closed = false
 
 onMounted(load)
+
+// Announced once the dialog is closed, so the views do not reload under it.
+onUnmounted(() => {
+	closed = true
+	if (tagsChanged) {
+		emitEvent(fileTagsChangedEvent, { fileId: props.photo.fileid })
+	}
+})
+
+/**
+ * Note that the tags of the photo changed, announcing it right away when the
+ * request was still on its way as the dialog closed.
+ */
+function onTagsChanged(): void {
+	if (closed) {
+		emitEvent(fileTagsChangedEvent, { fileId: props.photo.fileid })
+	} else {
+		tagsChanged = true
+	}
+}
 
 /**
  * Read the tags of the account and the ones of the photo.
@@ -139,6 +163,7 @@ async function toggle(tag: PhotoTag, assigned: boolean): Promise<void> {
 		} else {
 			await unassignTagFromFile(props.photo.fileid, tag)
 		}
+		onTagsChanged()
 	} catch (error) {
 		setAssigned(tag.id, !assigned)
 		logger.error('Error changing the tags of a photo', { error, filename: props.photo.basename })
@@ -171,6 +196,7 @@ async function create(): Promise<void> {
 		}
 
 		await assignTagToFile(props.photo.fileid, tag)
+		onTagsChanged()
 
 		newTagName.value = ''
 		tags.value = [...tags.value, tag].sort((a, b) => a.displayName.localeCompare(b.displayName))

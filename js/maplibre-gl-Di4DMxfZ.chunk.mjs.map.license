@@ -1,0 +1,7 @@
+SPDX-License-Identifier: BSD-3-Clause
+SPDX-FileCopyrightText: maplibre-gl developers
+
+This file is generated from multiple sources. Included packages:
+- maplibre-gl
+	- version: 6.21.0
+	- license: BSD-3-Clause

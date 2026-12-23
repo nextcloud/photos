@@ -20,32 +20,32 @@ describe('nameFilter', () => {
 		expect(await nameFilter.getOptions()).toEqual([])
 	})
 
-	test('builds no query without search term', () => {
-		expect(nameFilter.getQuery([])).toBe('')
-		expect(nameFilter.getQuery(['   '])).toBe('')
+	test('builds no query without search term', async () => {
+		expect(await nameFilter.getQuery([])).toBe('')
+		expect(await nameFilter.getQuery(['   '])).toBe('')
 	})
 
-	test('matches the file name as a substring', () => {
-		const query = nameFilter.getQuery(['holidays'])
+	test('matches the file name as a substring', async () => {
+		const query = await nameFilter.getQuery(['holidays'])
 
 		expect(query).toContain('<d:displayname/>')
 		expect(getLiterals(query)).toEqual(['%holidays%'])
 	})
 
-	test('trims the search terms and requires all of them to match', () => {
-		const query = nameFilter.getQuery([' holidays ', 'rome'])
+	test('trims the search terms and requires all of them to match', async () => {
+		const query = await nameFilter.getQuery([' holidays ', 'rome'])
 
 		expect(query.startsWith('<d:and>')).toBe(true)
 		expect(getLiterals(query)).toEqual(['%holidays%', '%rome%'])
 	})
 
-	test('escapes the XML entities of the search term', () => {
-		expect(getLiterals(nameFilter.getQuery(['<a href="me & you">']))).toEqual([
+	test('escapes the XML entities of the search term', async () => {
+		expect(getLiterals(await nameFilter.getQuery(['<a href="me & you">']))).toEqual([
 			'%&#x3C;a href=&#x22;me &#x26; you&#x22;&#x3E;%',
 		])
 	})
 
-	test('escapes the LIKE wildcards of the search term', () => {
-		expect(getLiterals(nameFilter.getQuery(['100%_of\\it']))).toEqual(['%100\\%\\_of\\\\it%'])
+	test('escapes the LIKE wildcards of the search term', async () => {
+		expect(getLiterals(await nameFilter.getQuery(['100%_of\\it']))).toEqual(['%100\\%\\_of\\\\it%'])
 	})
 })

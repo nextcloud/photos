@@ -387,6 +387,10 @@ export class MediaGrid {
 	 * @param name - Name of the photo file
 	 */
 	public async open(name: string): Promise<void> {
+		// The viewer loads its own code on the first open of the page. Opened while
+		// the grid still waits for the previews of a fresh library, which take the
+		// server seconds to generate, it shows up later than an assertion waits.
+		await expect(this.container.locator('.file__layer--shimmer')).toHaveCount(0, { timeout: 30_000 })
 		await this.getMedia(name).click()
 	}
 

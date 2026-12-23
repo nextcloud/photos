@@ -25,6 +25,9 @@ import type { FileStat, ResponseDataDetailed, WebDAVClientError } from 'webdav'
 
 import { davClient } from './DavClient.ts'
 
+/** Emitted once the tags of a file were changed. */
+export const fileTagsChangedEvent = 'photos:file-tags-changed'
+
 export interface PhotoTag {
 	id: string
 	displayName: string

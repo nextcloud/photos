@@ -27,6 +27,8 @@ export type PhotoFile = File & {
 		'metadata-photos-size': { width: number, height: number }
 		'metadata-photos-gps'?: { latitude: string, longitude: string, altitude?: string }
 		'metadata-photos-place'?: string
+		/** GeoNames id of the place, when reverse geocoding is enabled. */
+		'metadata-photos-place-id'?: string
 		/** Whether a preview can be generated for this file - not whether one exists already. */
 		hasPreview?: boolean
 		timestamp: number
@@ -51,8 +53,7 @@ export const useFilesStore = defineStore('files', () => {
 			.forEach((file) => {
 				// Ignore the file if the path is excluded
 				// TODO: Check that it works
-				if (nomediaPaths.value.some((nomediaPath) => file.path.startsWith(nomediaPath)
-					|| file.path.startsWith(`${defaultRootPath}${nomediaPath}`))) {
+				if (isNomediaPath(file.path)) {
 					return
 				}
 
@@ -73,6 +74,16 @@ export const useFilesStore = defineStore('files', () => {
 			...files.value,
 			...indexed,
 		}
+	}
+
+	/**
+	 * Whether a file lies in a folder excluded by a .nomedia/.noimage file
+	 *
+	 * @param path - Path of the file
+	 */
+	function isNomediaPath(path: string): boolean {
+		return nomediaPaths.value.some((nomediaPath) => path.startsWith(nomediaPath)
+			|| path.startsWith(`${defaultRootPath}${nomediaPath}`))
 	}
 
 	/**
@@ -163,6 +174,24 @@ export const useFilesStore = defineStore('files', () => {
 		const favoriteState = favorite ? 1 : 0
 		favoriteFile(photo.fileid, favoriteState)
 		useFoldersStore().favoriteFolderFile(photo.fileid, favoriteState)
+	}
+
+	/**
+	 * Flip the favorite mark of a photo, telling the user when it fails
+	 *
+	 * @param photo - Photo to update
+	 */
+	async function togglePhotoFavorite(photo: PhotoTarget): Promise<void> {
+		const favorite = !photo.favorite
+
+		try {
+			await setPhotoFavorite(photo, favorite)
+		} catch (error) {
+			logger.error('Error setting the favorite state of a photo', { error, filename: photo.basename })
+			showError(favorite
+				? t('photos', 'Failed to add {fileName} to the favorites', { fileName: photo.basename })
+				: t('photos', 'Failed to remove {fileName} from the favorites', { fileName: photo.basename }))
+		}
 	}
 
 	/**
@@ -261,11 +290,13 @@ export const useFilesStore = defineStore('files', () => {
 		files,
 		nomediaPaths,
 		appendFiles,
+		isNomediaPath,
 		setNomediaPaths,
 		favoriteFile,
 		deleteFile,
 		updatePhotoMetadata,
 		setPhotoFavorite,
+		togglePhotoFavorite,
 		deletePhoto,
 		deleteFiles,
 		toggleFavoriteForFiles,

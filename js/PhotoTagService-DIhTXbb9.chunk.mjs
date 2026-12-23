@@ -1,0 +1,11 @@
+import{a}from"./files-DNCafSDy.chunk.mjs";const u="photos:file-tags-changed",o=`<?xml version="1.0"?>
+<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
+	<d:prop>
+		<oc:id />
+		<oc:display-name />
+		<oc:user-visible />
+		<oc:user-assignable />
+		<oc:can-assign />
+	</d:prop>
+</d:propfind>`;function l(e,s){const t=(e.basename??"").match(/^\d+$/)?.[0];if(t!==void 0)return t;const n=(e.filename??"").match(/\/(\d+)\/?$/)?.[1];return n!==void 0?n:typeof s.id=="string"&&/^\d+$/.test(s.id)?s.id:typeof s.id=="number"&&Number.isSafeInteger(s.id)?String(s.id):null}function r(e){const s=e.props??{},t=l(e,s);return t===null||s["display-name"]===void 0?null:{id:t,displayName:String(s["display-name"]),userVisible:i(s["user-visible"]),userAssignable:i(s["user-assignable"]),canAssign:i(s["can-assign"])}}function i(e){return typeof e=="boolean"?e:e==="true"||e==="1"||e===1}async function d(){const{data:e}=await a.getDirectoryContents("/systemtags",{data:o,details:!0,glob:"/systemtags/*"});return e.map(s=>r(s)).filter(s=>s!==null&&s.userVisible&&s.userAssignable)}async function m(e){const{data:s}=await a.getDirectoryContents(`/systemtags-relations/files/${e}`,{data:o,details:!0,glob:"/systemtags-relations/files/*/*"});return s.map(t=>r(t)).filter(t=>t!==null)}async function g(e,s){const t=`/systemtags-relations/files/${e}/${s.id}`;try{await a.customRequest(t,{method:"PUT",data:{id:s.id,name:s.displayName,userVisible:s.userVisible,userAssignable:s.userAssignable,canAssign:s.canAssign}})}catch(n){if(n?.response?.status!==409)throw n}}async function f(e,s){const t=`/systemtags-relations/files/${e}/${s.id}`;try{await a.deleteFile(t)}catch(n){if(n?.response?.status!==404)throw n}}function p(e){return e?.response?.status===409}async function y(e){const s=((await a.customRequest("/systemtags",{method:"POST",data:{name:e,userVisible:!0,userAssignable:!0,canAssign:!0}})).headers.get("content-location")??"").match(/\/systemtags\/(\d+)/);if(s===null)throw new Error("Tag created but Content-Location was missing or malformed");return s[1]}export{d as a,m as b,g as c,y as d,u as f,p as i,f as u};
+//# sourceMappingURL=PhotoTagService-DIhTXbb9.chunk.mjs.map

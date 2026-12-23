@@ -10,13 +10,14 @@ import { resultToNode } from '@nextcloud/files/dav'
 import { davClient } from './DavClient.ts'
 
 /**
- * List system tags
+ * List the system tags assigned to files of a media type
  *
- * @param path
- * @param options
+ * @param mediaType - Type of the files carrying the tags
+ * @param options - Options of the request
  */
-export async function getSystemTags(path: string, options: GetDirectoryContentsOptions = {}): Promise<Tag[]> {
-	const response = await davClient.getDirectoryContents('/systemtags-assigned/image', {
+export async function getSystemTags(mediaType: 'image' | 'video', options: GetDirectoryContentsOptions = {}): Promise<Tag[]> {
+	const root = `/systemtags-assigned/${mediaType}`
+	const response = await davClient.getDirectoryContents(root, {
 		data: `<?xml version="1.0"?>
 			<d:propfind  xmlns:d="DAV:"
 				xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
@@ -43,6 +44,6 @@ export async function getSystemTags(path: string, options: GetDirectoryContentsO
 		// file id the getter reads instead.
 		.map((data) => {
 			const props = { ...data.props, fileid: data.props?.id } as FileStat['props']
-			return resultToNode({ ...data, props }, '/systemtags-assigned/image') as Tag
+			return resultToNode({ ...data, props }, root) as Tag
 		})
 }

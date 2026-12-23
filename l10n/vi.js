@@ -34,6 +34,7 @@ OC.L10N.register(
     "All folders" : "All folders",
     "Home" : "Trang chủ",
     "General" : "Cài đặt chung",
+    "Select all" : "Chọn tất cả",
     "Unselect all" : "Bỏ chọn tất cả",
     "This folder does not exist" : "Thư mục này không tồn tại",
     "Loading folders…" : "Đang tải thư mục",

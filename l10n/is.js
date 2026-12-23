@@ -135,6 +135,7 @@ OC.L10N.register(
     "Upload folder" : "Senda inn möppu",
     "General" : "Almennt",
     "_%n photo_::_%n photos_" : ["%n ljósmynd","%n ljósmyndir"],
+    "Select all" : "Velja allt",
     "Unselect all" : "Afvelja allt",
     "Add photos to this album" : "Bæta við ljósmyndum í þetta albúm",
     "Manage collaborators for this album" : "Sýsla með samstarfsfólk fyrir þetta albúm",
