@@ -48,7 +48,7 @@ class AlbumsHome implements ICollection {
 
 	#[\Override]
 	public function getName(): string {
-		return self::NAME;
+		return static::NAME;
 	}
 
 	/**
