@@ -6,7 +6,9 @@
 import type { PhotosFilter } from './PhotosFilter.ts'
 
 import magnifySvg from '@mdi/svg/svg/magnify.svg?raw'
+import { t } from '@nextcloud/l10n'
 import { encode } from 'he'
+import NameOption from '../../components/PhotosFilters/NameOption.vue'
 
 export type NameValueType = string
 
@@ -25,14 +27,28 @@ function escapeSearchTerm(searchTerm: string): string {
 /**
  * Free text filter matching the name of the files.
  *
- * Its values are provided by the search field of the navigation instead of the
- * filters input, so it does not provide any option to pick from.
+ * It has no options to pick from, the search field suggests the typed text.
  */
 export const nameFilter: PhotosFilter<NameValueType> = {
 	id: nameFilterId,
 	icon: magnifySvg,
+	groupLabel: t('photos', 'File names'),
+	renderOptionComponent: NameOption,
 	async getOptions() {
 		return []
+	},
+	getSuggestions(query: string) {
+		const searchTerm = query.trim()
+		if (searchTerm === '') {
+			return []
+		}
+
+		return [{
+			filterId: nameFilterId,
+			// Rendered as text: the term must not be escaped as HTML.
+			label: t('photos', 'Search file names for "{searchTerm}"', { searchTerm }, undefined, { escape: false, sanitize: false }),
+			value: searchTerm,
+		}]
 	},
 	getQuery(searchTerms: NameValueType[]): string {
 		// A substring match on the file name, all terms have to match.

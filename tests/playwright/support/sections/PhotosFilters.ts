@@ -16,20 +16,22 @@ function escapeRegExp(value: string): string {
  * The filters of a photo listing: a combobox to add one and a row of chips
  * showing the ones that are set.
  *
- * The same pair is rendered in the app navigation, where it filters the
- * timeline, and inside the album form, where it defines a smart album — hence
- * the container the section is scoped to.
+ * The app navigation renders it as the search field of the timeline, the album
+ * form as the filters of a smart album — hence the container the section is
+ * scoped to and the name of the combobox.
  */
 export class PhotosFilters {
 	constructor(
 		public readonly page: Page,
 		/** The element the filters are rendered in. */
 		private readonly container: Locator,
+		/** Accessible name of the combobox. */
+		private readonly inputName: string = 'Select filters',
 	) {}
 
 	/** The combobox offering the available filters. */
 	public input(): Locator {
-		return this.container.getByRole('combobox', { name: 'Select filters' })
+		return this.container.getByRole('combobox', { name: this.inputName })
 	}
 
 	/**
@@ -39,10 +41,13 @@ export class PhotosFilters {
 	 * ends up outside of the element the combobox itself sits in. Only one combobox
 	 * is open at a time, which is what makes that unambiguous.
 	 *
+	 * A name is matched whole: the search field also suggests searching the file
+	 * names for the typed text, an option whose label contains that text.
+	 *
 	 * @param name - Label of the option
 	 */
 	public getOption(name: string | RegExp): Locator {
-		return this.page.getByRole('option', { name })
+		return this.page.getByRole('option', { name, exact: true })
 	}
 
 	/**
@@ -62,7 +67,7 @@ export class PhotosFilters {
 		return this.getChips().filter({ hasText: text })
 	}
 
-	/** The dialog the "Custom…" date range option opens. */
+	/** The dialog the "Custom" date range option opens. */
 	public customDateRangeDialog(): Locator {
 		return this.page.getByRole('dialog', { name: 'Select a custom date range' })
 	}
@@ -74,17 +79,62 @@ export class PhotosFilters {
 	 * listing of their own), so both the list and the option are waited for
 	 * instead of assuming they are already there.
 	 *
+	 * The list of the filters combobox stays open after a pick, a click on the
+	 * field would then close it.
+	 *
 	 * @param name - Label of the option to pick
+	 * @param search - Text to type, which narrows the list down: the search field
+	 * suggests the first few options of each kind only
 	 */
-	private async pickOption(name: string | RegExp): Promise<void> {
-		await this.input().click()
-		// Typing narrows the list down, which matters for the places: there is one
-		// option per place of the library.
-		await this.input().fill(typeof name === 'string' ? name : '')
+	private async pickOption(name: string | RegExp, search = typeof name === 'string' ? name : ''): Promise<void> {
+		if (await this.input().getAttribute('aria-expanded') !== 'true') {
+			await this.input().click()
+		}
+		await this.input().fill(search)
 
 		const option = this.getOption(name)
 		await expect(option).toBeVisible()
 		await option.click()
+	}
+
+	/**
+	 * Search the file names for a term, through the suggestion that the search
+	 * field puts first, so that Enter picks it.
+	 *
+	 * @param searchTerm - Term to look for in the file names
+	 */
+	public async searchFileNames(searchTerm: string): Promise<void> {
+		if (await this.input().getAttribute('aria-expanded') !== 'true') {
+			await this.input().click()
+		}
+		await this.input().fill(searchTerm)
+		await expect(this.getOption(`Search file names for "${searchTerm}"`)).toBeVisible()
+		await this.input().press('Enter')
+		await expect(this.getNameChips().filter({ hasText: searchTerm })).toBeVisible()
+	}
+
+	/**
+	 * A button of the search field listing all the options of a kind. The
+	 * buttons are shown while the field has the focus or filters are set.
+	 *
+	 * @param name - Kind of the options
+	 */
+	public filterButton(name: 'Places' | 'Tags' | 'Dates'): Locator {
+		return this.container.getByRole('button', { name, exact: true })
+	}
+
+	/**
+	 * The list a filter button opens.
+	 *
+	 * @param name - Kind of the options
+	 */
+	public filterList(name: 'Places' | 'Tags' | 'Dates'): Locator {
+		return this.container.getByRole('listbox', { name, exact: true })
+	}
+
+	/** The chips of the file name searches. */
+	public getNameChips(): Locator {
+		return this.container.locator('[data-cy-photos-filters-option="name"]')
 	}
 
 	/**
@@ -98,27 +148,37 @@ export class PhotosFilters {
 	public async selectPlace(place: string): Promise<void> {
 		// Options are labeled "City, Country"; match the city alone or with country.
 		const label = new RegExp(`^${escapeRegExp(place)}(, |$)`)
-		await this.pickOption(label)
+		await this.pickOption(label, place)
 		await expect(this.getChip(label)).toBeVisible()
 	}
 
 	/**
 	 * Filter by a custom date range.
 	 *
-	 * The option opens a date picker dialog rather than applying a value of its
-	 * own. Its input takes the range as text, which is how a range is entered
-	 * without clicking through two calendars, and the picker applies it as soon
-	 * as the input holds both ends of a valid range.
+	 * The option does not apply a value of its own. The search field shows a
+	 * "From" and a "To" field in place of the list of its Dates button. The
+	 * filters combobox of the album form opens a date picker dialog instead,
+	 * whose input takes the range as text and applies it as soon as it holds
+	 * both ends of a valid range.
 	 *
-	 * @param range - The range as the picker formats it, e.g. `2019-01-01 - 2019-12-31`
+	 * @param range - The range as the dialog formats it, e.g. `2019-01-01 - 2019-12-31`
 	 */
 	public async selectDateRange(range: string): Promise<void> {
-		await this.pickOption('Custom…')
+		await this.pickOption('Custom')
 
 		const dialog = this.customDateRangeDialog()
-		await expect(dialog).toBeVisible()
+		const from = this.container.getByLabel('From', { exact: true })
+		await expect(dialog.or(from)).toBeVisible()
 
-		// The picker renders a single text input holding both ends of the range.
+		if (await from.isVisible()) {
+			const [start, end] = range.split(' - ')
+			await from.fill(start!)
+			await this.container.getByLabel('To', { exact: true }).fill(end!)
+			await this.container.getByRole('button', { name: 'Apply' }).click()
+			await expect(from).toHaveCount(0)
+			return
+		}
+
 		// The dialog only traps the focus once it has faded in, and it gives the
 		// input the focus when it does. Typing before that, the album form the
 		// dialog may be opened from still holds the focus and takes the text.

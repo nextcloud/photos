@@ -20,6 +20,17 @@ describe('nameFilter', () => {
 		expect(await nameFilter.getOptions()).toEqual([])
 	})
 
+	test('suggests searching the file names for the typed text', () => {
+		expect(nameFilter.getSuggestions?.('  holidays ')).toEqual([
+			{ filterId: 'name', label: 'Search file names for "holidays"', value: 'holidays' },
+		])
+		expect(nameFilter.getSuggestions?.('   ')).toEqual([])
+	})
+
+	test('keeps the typed text as it is in the suggestion, which is rendered as text', () => {
+		expect(nameFilter.getSuggestions?.('John\'s <b>trip</b> & co')?.[0]?.label).toBe('Search file names for "John\'s <b>trip</b> & co"')
+	})
+
 	test('builds no query without search term', async () => {
 		expect(await nameFilter.getQuery([])).toBe('')
 		expect(await nameFilter.getQuery(['   '])).toBe('')

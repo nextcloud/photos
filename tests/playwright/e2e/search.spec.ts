@@ -33,6 +33,7 @@ test.describe('Searching the timeline by file name', () => {
 
 		await timeline.search('2019')
 		await expect(timeline.grid.getAllMedia()).toHaveCount(PHOTOS_OF_2019)
+		await timeline.clearSearch()
 
 		// The term is matched anywhere in the name rather than as a prefix.
 		await timeline.search(SINGLE_PHOTO_TERM)
@@ -55,13 +56,22 @@ test.describe('Searching the timeline by file name', () => {
 		await timeline.search('20200101')
 		await expect(timeline.grid.getAllMedia()).toHaveCount(PHOTOS_OF_2020)
 
-		// The button is only offered while the field holds something, which is what
-		// makes it the affordance to clear the search with.
-		await expect(timeline.clearSearchButton()).toBeVisible()
+		// The search is a chip of its own, removed like the other filters.
+		await expect(timeline.filters.getNameChips()).toHaveCount(1)
 		await timeline.clearSearch()
 
 		await expect(timeline.grid.getAllMedia()).toHaveCount(MEDIA_COUNT)
-		await expect(timeline.clearSearchButton()).toHaveCount(0)
+	})
+
+	test('requires every term searched for to match', async ({ photosApp }) => {
+		const { timeline } = photosApp
+
+		await timeline.search('2019')
+		await expect(timeline.grid.getAllMedia()).toHaveCount(PHOTOS_OF_2019)
+
+		await timeline.search(SINGLE_PHOTO_TERM)
+		await expect(timeline.filters.getNameChips()).toHaveCount(2)
+		await expect(timeline.grid.getAllMedia()).toHaveCount(1)
 	})
 
 	test('narrows a date range down with a term', async ({ photosApp }) => {
@@ -74,7 +84,7 @@ test.describe('Searching the timeline by file name', () => {
 		// more condition every photo of the listing has to meet.
 		await timeline.search(SINGLE_PHOTO_TERM)
 		await expect(timeline.grid.getAllMedia()).toHaveCount(1)
-		await expect(timeline.filters.getChips()).toHaveCount(1)
+		await expect(timeline.filters.getChips()).toHaveCount(2)
 
 		// And the two are dropped on their own, the date range outliving the term.
 		await timeline.clearSearch()
@@ -88,11 +98,13 @@ test.describe('Searching the timeline by file name', () => {
 		// unescaped one here would match the whole library rather than nothing.
 		await timeline.search('IMG%2020')
 		await expect(timeline.grid.getAllMedia()).toHaveCount(0)
+		await timeline.clearSearch()
 
 		// `_` stands for a single character, and every fixture holds one where this
 		// term has its first — an unescaped one would match them all.
 		await timeline.search('_MG_2019')
 		await expect(timeline.grid.getAllMedia()).toHaveCount(0)
+		await timeline.clearSearch()
 
 		// The underscores the names do hold are matched as themselves.
 		await timeline.search('IMG_2019')
@@ -108,8 +120,8 @@ test.describe('Searching the timeline by file name', () => {
 		await timeline.withRefetch(() => navigation.getEntry(NavigationEntry.photos).click())
 		await expect(timeline.heading(Timeline.photos)).toBeVisible()
 
-		// The filters are dropped when a view is left, and the field follows them.
-		await expect(timeline.searchInput()).toHaveValue('')
+		// The filters are dropped when a view is left, the searches with them.
+		await expect(timeline.filters.getNameChips()).toHaveCount(0)
 		await expect(timeline.grid.getAllMedia()).toHaveCount(MEDIA_COUNT)
 	})
 
