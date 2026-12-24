@@ -44,6 +44,25 @@ test.describe('Filtering the timeline', () => {
 		await expect(timeline.grid.getAllMedia()).toHaveCount(MEDIA_COUNT)
 	})
 
+	test('toggles a place from the list of the Places button', async ({ photosApp }) => {
+		const { timeline } = photosApp
+		const { filters } = timeline
+
+		// The buttons are offered once the search field has the focus.
+		await timeline.searchInput().click()
+		await filters.filterButton('Places').click()
+		const lauris = filters.filterList('Places').getByRole('option', { name: /^Lauris(, |$)/ })
+
+		await timeline.withRefetch(() => lauris.click())
+		await expect(timeline.grid.getAllMedia()).toHaveCount(1)
+		await expect(lauris).toHaveAttribute('aria-selected', 'true')
+		await expect(filters.getChips()).toHaveCount(1)
+
+		await timeline.withRefetch(() => lauris.click())
+		await expect(timeline.grid.getAllMedia()).toHaveCount(MEDIA_COUNT)
+		await expect(filters.getChips()).toHaveCount(0)
+	})
+
 	test('narrows a date range down with a place', async ({ photosApp }) => {
 		const { timeline } = photosApp
 

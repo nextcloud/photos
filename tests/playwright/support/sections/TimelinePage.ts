@@ -206,31 +206,29 @@ export class TimelinePage {
 		await searched
 	}
 
-	/** The field filtering the timeline by file name. */
+	/** The field searching the timeline. */
 	public searchInput(): Locator {
 		return this.navigation.searchInput()
 	}
 
-	/** The button emptying the search field. */
-	public clearSearchButton(): Locator {
-		return this.navigation.clearSearchButton()
-	}
-
 	/**
-	 * Filter the timeline by a search term and wait for the matching photos.
+	 * Filter the timeline by a file name search and wait for the matching photos.
+	 * It adds up with the searches already set: every term has to match.
 	 *
 	 * @param searchTerm - Term to look for in the file names
 	 */
 	public async search(searchTerm: string): Promise<void> {
-		await this.withRefetch(async () => {
-			await this.searchInput().fill(searchTerm)
-		})
+		await this.withRefetch(() => this.filters.searchFileNames(searchTerm))
 	}
 
-	/** Empty the search field through its button and wait for the whole library. */
+	/** Remove the file name searches, one at a time, waiting for each listing. */
 	public async clearSearch(): Promise<void> {
-		await this.withRefetch(() => this.clearSearchButton().click())
-		await expect(this.searchInput()).toHaveValue('')
+		const chips = this.filters.getNameChips()
+		while (await chips.count() > 0) {
+			const before = await chips.count()
+			await this.withRefetch(() => chips.first().getByRole('button', { name: 'Close' }).click())
+			await expect(chips).toHaveCount(before - 1)
+		}
 	}
 
 	/**
