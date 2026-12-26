@@ -87,7 +87,7 @@
     "dockerode": "^5.0.1",
     "eslint": "^10.16.0",
     "happy-dom": "^21.0.4",
-    "postcss": "^8.5.32",
+    "postcss": "^8.5.35",
     "ts-node": "^10.9.2",
     "tslib": "^2.8.1",
     "typescript": "^6.0.3",
