@@ -1,8 +1,9 @@
-# Adapted from the npm-build.yml organization template, under another name so
-# the template sync leaves it alone: pull requests only build the assets.
-# npmbuildbot builds and pushes them once a pull request is merged.
+# This workflow is provided via the organization template repository
 #
-# SPDX-FileCopyrightText: 2021-2026 Nextcloud GmbH and Nextcloud contributors
+# https://github.com/nextcloud/.github
+# https://docs.github.com/en/actions/learn-github-actions/sharing-workflows-with-your-organization
+#
+# SPDX-FileCopyrightText: 2021-2024 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: MIT
 
 name: Build Javascript
@@ -18,7 +19,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest-low
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
     permissions:
       contents: read
       pull-requests: read
@@ -44,7 +45,7 @@ jobs:
               - '**.vue'
 
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
     needs: changes
     if: needs.changes.outputs.src != 'false'
@@ -82,10 +83,23 @@ jobs:
           npm ci
           npm run build --if-present
 
+      - name: Check build changes
+        # Compiled assets are built and committed by npmbuildbot after merging
+        if: hashFiles('.github/npmbuildbot.json') == ''
+        run: |
+          bash -c "[[ ! \"`git status --porcelain `\" ]] || (echo 'Please recompile and commit the assets, see the section \"Show changes on failure\" for details' && exit 1)"
+
+      - name: Show changes on failure
+        if: failure()
+        run: |
+          git status
+          git --no-pager diff
+          exit 1 # make it red to grab attention
+
   summary:
     permissions:
       contents: none
-    runs-on: ubuntu-latest-low
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
     needs: [changes, build]
 
     if: always()
