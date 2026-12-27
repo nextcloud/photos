@@ -1,8 +1,9 @@
-# Adapted from the npm-build.yml organization template, under another name so
-# the template sync leaves it alone: pull requests only build the assets.
-# npmbuildbot builds and pushes them once a pull request is merged.
+# This workflow is provided via the organization template repository
 #
-# SPDX-FileCopyrightText: 2021-2026 Nextcloud GmbH and Nextcloud contributors
+# https://github.com/nextcloud/.github
+# https://docs.github.com/en/actions/learn-github-actions/sharing-workflows-with-your-organization
+#
+# SPDX-FileCopyrightText: 2021-2024 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: MIT
 
 name: Build Javascript
