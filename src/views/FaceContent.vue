@@ -39,6 +39,23 @@
 						:class="{ 'hidden-visually': face.basename.match(/^[0-9]+$/) }">
 						{{ face.basename }}
 					</h2>
+					<NcButton
+						v-if="linkedContact !== null && linkedContact.url !== null"
+						class="face__header__contact"
+						variant="tertiary"
+						size="small"
+						:href="linkedContact.url"
+						:aria-label="t('photos', 'Open contact {name}', { name: linkedContact.displayName })"
+						:title="t('photos', 'Open contact {name}', { name: linkedContact.displayName })">
+						<template #icon>
+							<CardAccountDetailsOutline :size="20" />
+						</template>
+						{{ linkedContact.displayName }}
+					</NcButton>
+					<span v-else-if="linkedContact !== null" class="face__header__contact">
+						<CardAccountDetailsOutline :size="20" />
+						{{ linkedContact.displayName }}
+					</span>
 				</div>
 
 				<NcLoadingIcon v-if="loadingCount > 0 || loadingFaces" />
@@ -56,6 +73,35 @@
 					</NcActionButton>
 				</NcActions>
 				<NcActions :forceMenu="true">
+					<template v-if="contactLinkingAvailable">
+						<NcActionButton
+							:closeAfterClick="true"
+							@click="showContactLinkModal = true">
+							<template #icon>
+								<LinkVariant />
+							</template>
+							{{ linkedContact !== null ? t('photos', 'Link to a different contact') : t('photos', 'Link to contact') }}
+						</NcActionButton>
+						<NcActionLink
+							v-if="linkedContact !== null && linkedContact.url !== null"
+							:href="linkedContact.url"
+							:closeAfterClick="true">
+							<template #icon>
+								<OpenInNew />
+							</template>
+							{{ t('photos', 'Open contact') }}
+						</NcActionLink>
+						<NcActionButton
+							v-if="linkedContact !== null"
+							:closeAfterClick="true"
+							@click="handleUnlinkContact">
+							<template #icon>
+								<LinkVariantOff />
+							</template>
+							{{ t('photos', 'Unlink contact') }}
+						</NcActionButton>
+						<NcActionSeparator />
+					</template>
 					<NcActionButton
 						v-if="otherFaceName === undefined && Object.keys(faces).length > 1"
 						:closeAfterClick="true"
@@ -208,6 +254,13 @@
 			<FaceMergeForm :firstFace="faceName" @select="handleMerge($event)" />
 		</NcDialog>
 
+		<FaceContactLinkDialog
+			v-if="showContactLinkModal"
+			:faceName="faceName"
+			:linking="linkingContact"
+			@select="handleLinkContact"
+			@close="closeContactLinkModal" />
+
 		<NcDialog
 			v-if="showTogetherModal"
 			:name="t('photos', 'Show photos together with')"
@@ -230,14 +283,18 @@
 
 <script setup lang="ts">
 import type { Collection } from '../services/collectionFetcher.ts'
+import type { ContactSearchResult, RecognizeContact } from '../services/recognizeContacts.ts'
 import type { PhotoTarget } from '../utils/fileUtils.ts'
 
+import { showError, showSuccess } from '@nextcloud/dialogs'
 import { translatePlural as n, translate as t } from '@nextcloud/l10n'
 import { getViewer } from '@nextcloud/viewer'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionLink from '@nextcloud/vue/components/NcActionLink'
 import NcActions from '@nextcloud/vue/components/NcActions'
+import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
@@ -247,14 +304,19 @@ import AccountMultipleOutline from 'vue-material-design-icons/AccountMultipleOut
 import AccountSwitchOutline from 'vue-material-design-icons/AccountSwitchOutline.vue'
 import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import ArrowLeft from 'vue-material-design-icons/ArrowLeft.vue'
+import CardAccountDetailsOutline from 'vue-material-design-icons/CardAccountDetailsOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
+import LinkVariant from 'vue-material-design-icons/LinkVariant.vue'
+import LinkVariantOff from 'vue-material-design-icons/LinkVariantOff.vue'
 import Merge from 'vue-material-design-icons/Merge.vue'
+import OpenInNew from 'vue-material-design-icons/OpenInNew.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import SelectAll from 'vue-material-design-icons/SelectAll.vue'
 import SendOutline from 'vue-material-design-icons/SendOutline.vue'
 import Star from 'vue-material-design-icons/Star.vue'
 import StarOutline from 'vue-material-design-icons/StarOutline.vue'
 import Download from 'vue-material-design-icons/TrayArrowDown.vue'
+import FaceContactLinkDialog from '../components/Faces/FaceContactLinkDialog.vue'
 import FaceMergeForm from '../components/Faces/FaceMergeForm.vue'
 import FileComponent from '../components/FileComponent.vue'
 import FilesListViewer from '../components/FilesListViewer.vue'
@@ -262,6 +324,13 @@ import { useFetchFaces } from '../composables/useFetchFaces.ts'
 import { useFilesSelection } from '../composables/useFilesSelection.ts'
 import { downloadFiles } from '../services/downloadFiles.ts'
 import { logger } from '../services/logger.ts'
+import {
+	getFaceClusterId,
+	isContactLinkingAvailable,
+	linkFaceToContact,
+	parseFaceContact,
+	unlinkFace,
+} from '../services/recognizeContacts.ts'
 import { useFacesStore } from '../store/faces.ts'
 import { useFilesStore } from '../store/files.ts'
 
@@ -285,7 +354,10 @@ const showMoveModal = ref(false)
 const showTogetherModal = ref(false)
 const showMergeModal = ref(false)
 const showRenameModal = ref(false)
+const showContactLinkModal = ref(false)
+const linkingContact = ref(false)
 const loadingCount = ref(0)
+const contactLinkingAvailable = isContactLinkingAvailable()
 const appContent = document.getElementById('app-content-vue')
 
 const files = computed(() => filesStore.files)
@@ -298,6 +370,8 @@ const faceFileIds = computed<string[]>(() => props.otherFaceName === undefined
 	: facesStore.getFileIdsTogether(props.faceName, props.otherFaceName))
 
 const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(() => faceFileIds.value.filter((fileId) => files.value[fileId] !== undefined))
+
+const linkedContact = computed<RecognizeContact | null>(() => (face.value !== undefined ? parseFaceContact(face.value).contact : null))
 
 // Favorite all selection if at least one file is not on the favorites.
 const shouldFavoriteSelection = computed<boolean>(() => selectedFileIds.value.some((fileId) => filesStore.files[fileId].attributes.favorite === 0))
@@ -414,6 +488,56 @@ async function handleMove(faceName: string, fileIds: string[]): Promise<void> {
 		showMoveModal.value = false
 	} catch (error) {
 		logger.error('Failed to move selection', { error })
+	} finally {
+		loadingCount.value--
+	}
+}
+
+function closeContactLinkModal(): void {
+	showContactLinkModal.value = false
+}
+
+async function handleLinkContact(contact: ContactSearchResult): Promise<void> {
+	const clusterId = face.value !== undefined ? getFaceClusterId(face.value) : null
+	if (clusterId === null || linkingContact.value) {
+		return
+	}
+
+	try {
+		linkingContact.value = true
+		loadingCount.value++
+		const updated = await linkFaceToContact(clusterId, contact)
+		facesStore.setFaceContact(props.faceName, { linkSource: updated.linkSource, contact: updated.contact })
+		showContactLinkModal.value = false
+		showSuccess(t('photos', '{faceName} is now linked to the contact {contactName}', { faceName: updated.name, contactName: contact.displayName }))
+
+		// An unnamed person takes the name of the contact, which changes its address
+		if (updated.name !== props.faceName) {
+			facesStore.relabelFace(props.faceName, updated.name)
+			router.push({ name: 'facecontent', params: { faceName: updated.name } })
+		}
+	} catch (error) {
+		logger.error('Failed to link face to contact', { error })
+		showError(t('photos', 'Failed to link the person to the contact'))
+	} finally {
+		linkingContact.value = false
+		loadingCount.value--
+	}
+}
+
+async function handleUnlinkContact(): Promise<void> {
+	const clusterId = face.value !== undefined ? getFaceClusterId(face.value) : null
+	if (clusterId === null) {
+		return
+	}
+
+	try {
+		loadingCount.value++
+		const updated = await unlinkFace(clusterId)
+		facesStore.setFaceContact(props.faceName, { linkSource: updated.linkSource, contact: updated.contact })
+	} catch (error) {
+		logger.error('Failed to unlink face from contact', { error })
+		showError(t('photos', 'Failed to unlink the person from the contact'))
 	} finally {
 		loadingCount.value--
 	}

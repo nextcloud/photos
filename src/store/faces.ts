@@ -4,6 +4,7 @@
  */
 
 import type { Collection } from '../services/collectionFetcher.ts'
+import type { FaceContactLink } from '../services/recognizeContacts.ts'
 import type { PhotoFile } from './files.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
@@ -150,6 +151,20 @@ export const useFacesStore = defineStore('faces', () => {
 	}
 
 	/**
+	 * Remember which contact a face is linked to, the way the WebDAV listing reports it.
+	 *
+	 * @param faceName - Face the link belongs to
+	 * @param link - The contact and who linked it
+	 */
+	function setFaceContact(faceName: string, link: FaceContactLink): void {
+		const face = faces.value[faceName]
+		if (face === undefined) {
+			return
+		}
+		face.attributes['face-contact'] = JSON.stringify(link)
+	}
+
+	/**
 	 * Move photos from one face to another, or out of the unassigned ones
 	 *
 	 * @param faceName - Face the photos land on
@@ -227,6 +242,27 @@ export const useFacesStore = defineStore('faces', () => {
 	}
 
 	/**
+	 * Record a name the server already gave a face, for example when linking it
+	 * to a contact named it.
+	 *
+	 * @param oldName - Name the face carried
+	 * @param faceName - Name it carries now
+	 */
+	function relabelFace(oldName: string, faceName: string): void {
+		const face = faces.value[oldName]
+		if (face === undefined || oldName === faceName) {
+			return
+		}
+		const files = facesFiles.value[oldName]
+		removeFaces([oldName])
+		face.rename(faceName)
+		addFaces([face])
+		if (files !== undefined) {
+			facesFiles.value[faceName] = files
+		}
+	}
+
+	/**
 	 * @param oldName - Name the face carries
 	 * @param faceName - Name to give it
 	 * @throws {Error} When the name is taken, or the server refuses the rename
@@ -278,6 +314,8 @@ export const useFacesStore = defineStore('faces', () => {
 		addUnassignedFiles,
 		removeUnassignedFiles,
 		setUnassignedFilesCount,
+		setFaceContact,
+		relabelFace,
 		moveFilesToFace,
 		removeFilesFromFace,
 		renameFace,
