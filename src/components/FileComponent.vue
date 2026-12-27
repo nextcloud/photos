@@ -26,7 +26,7 @@
 
 		<a
 			class="file"
-			:href="file.source"
+			:href="file.encodedSource"
 			:aria-label="ariaLabel"
 			@click.stop.prevent="onClick"
 			@pointerdown="startLongPress"
@@ -100,7 +100,7 @@
 						v-if="videoPreviewPlaying"
 						ref="videoPreview"
 						class="file__layer file__layer--video"
-						:src="file.source"
+						:src="file.encodedSource"
 						muted
 						loop
 						autoplay
@@ -429,7 +429,7 @@ export default {
 			}
 
 			try {
-				const totalSeconds = await getVideoDurationFromUrl(this.file.source)
+				const totalSeconds = await getVideoDurationFromUrl(this.file.encodedSource)
 				const hours = Math.floor(totalSeconds / 3600)
 				const minutes = Math.floor((totalSeconds % 3600) / 60)
 				const seconds = totalSeconds % 60
