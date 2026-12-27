@@ -90,7 +90,7 @@ export async function renderYearStatsCard(stats: YearStats): Promise<Blob> {
 		{ value: stats.photoCount, label: n('photos', 'Photo', 'Photos', stats.photoCount, undefined, PLAIN_TEXT) },
 		{ value: stats.videoCount, label: n('photos', 'Video', 'Videos', stats.videoCount, undefined, PLAIN_TEXT) },
 		{ value: stats.dayCount, label: n('photos', 'Day with photos', 'Days with photos', stats.dayCount, undefined, PLAIN_TEXT) },
-		{ value: stats.placeCount, label: n('photos', 'Place', 'Places', stats.placeCount, undefined, PLAIN_TEXT) },
+		{ value: stats.placeCount, label: n('photos', 'Place visited', 'Places visited', stats.placeCount, undefined, PLAIN_TEXT) },
 	]
 	const tileWidth = (WIDTH - 2 * PADDING - GAP) / 2
 	const tilesTop = PADDING + 200

@@ -120,7 +120,7 @@
 							<template #icon>
 								<AccountSwitchOutline />
 							</template>
-							{{ n('photos', 'Move photo to a different person', 'Move photos to a different person', selectedFileIds.length) }}
+							{{ selectedFileIds.length === 1 ? t('photos', 'Move photo to a different person') : t('photos', 'Move photos to a different person') }}
 						</NcActionButton>
 						<NcActionButton
 							v-if="otherFaceName === undefined"
@@ -129,7 +129,7 @@
 							<template #icon>
 								<Close />
 							</template>
-							{{ n('photos', 'Remove photo from person', 'Remove photos from person', selectedFileIds.length) }}
+							{{ selectedFileIds.length === 1 ? t('photos', 'Remove photo from person') : t('photos', 'Remove photos from person') }}
 						</NcActionButton>
 					</template>
 					<NcActionButton
@@ -232,7 +232,7 @@
 import type { Collection } from '../services/collectionFetcher.ts'
 import type { PhotoTarget } from '../utils/fileUtils.ts'
 
-import { translatePlural as n, translate as t } from '@nextcloud/l10n'
+import { translate as t } from '@nextcloud/l10n'
 import { getViewer } from '@nextcloud/viewer'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'

@@ -75,7 +75,7 @@
 							<template #icon>
 								<AccountSwitchOutline />
 							</template>
-							{{ n('photos', 'Move photo to a different person', 'Move photos to a different person', selectedFileIds.length) }}
+							{{ selectedFileIds.length === 1 ? t('photos', 'Move photo to a different person') : t('photos', 'Move photos to a different person') }}
 						</NcActionButton>
 					</template>
 				</NcActions>
@@ -116,7 +116,7 @@
 <script setup lang="ts">
 import type { PhotoTarget } from '../utils/fileUtils.ts'
 
-import { n, t } from '@nextcloud/l10n'
+import { t } from '@nextcloud/l10n'
 import { getViewer } from '@nextcloud/viewer'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
