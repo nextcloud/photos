@@ -5,7 +5,7 @@
 
 <template>
 	<h2 v-if="item.injected.onThisDay" class="grid-title" :style="{ height: item.height + 'px' }">
-		{{ n('photos', '{years} year ago', '{years} years ago', item.injected.onThisDay, { years: item.injected.onThisDay }) }}<span>  ·  {{ item.injected.month }} {{ item.injected.year }}</span>
+		{{ n('photos', '%n year ago', '%n years ago', item.injected.onThisDay) }}<span>  ·  {{ item.injected.month }} {{ item.injected.year }}</span>
 	</h2>
 	<h2 v-else class="grid-title" :style="{ height: item.height + 'px' }">
 		{{ item.injected.month }}

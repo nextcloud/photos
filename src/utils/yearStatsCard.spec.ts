@@ -122,7 +122,7 @@ describe('renderYearStatsCard', () => {
 			'241',
 			'Days with photos',
 			'37',
-			'Places',
+			'Places visited',
 			'Busiest month',
 			'August',
 			'2,210 photos and videos',
@@ -161,7 +161,7 @@ describe('renderYearStatsCard', () => {
 	test('uses the singular for a single item', async () => {
 		const texts = await drawCard({ ...STATS, photoCount: 1, videoCount: 1, dayCount: 1, placeCount: 1, busiestDay: { date: new Date(2026, 7, 14), count: 1 } })
 
-		expect(texts).toEqual(expect.arrayContaining(['Photo', 'Video', 'Day with photos', 'Place', '1 photo or video']))
+		expect(texts).toEqual(expect.arrayContaining(['Photo', 'Video', 'Day with photos', 'Place visited', '1 photo or video']))
 	})
 
 	test('shortens a place name too long for its line', async () => {
