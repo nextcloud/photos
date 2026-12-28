@@ -6,18 +6,19 @@
 import type { Collection } from '../../services/collectionFetcher.ts'
 
 import { mount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { useFacesStore } from '../../store/faces.ts'
 import FaceCover from './FaceCover.vue'
 
+const faceStore = vi.hoisted(() => ({ faces: {} as Record<string, unknown> }))
+
+vi.mock('../../store/faces.ts', () => ({ useFacesStore: () => faceStore }))
 vi.mock('../../composables/useFetchFaces.ts', () => ({ useFetchFaces: vi.fn() }))
 vi.mock('@nextcloud/l10n', () => ({ n: () => '' }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (url: string) => url }))
 
 describe('FaceCover', () => {
 	beforeEach(() => {
-		setActivePinia(createPinia())
+		faceStore.faces = {}
 	})
 
 	test('renders while the face list is still loading', () => {
@@ -28,10 +29,10 @@ describe('FaceCover', () => {
 	})
 
 	test('does not request a preview when the face has no cover', () => {
-		useFacesStore().addFaces([{
+		faceStore.faces['123'] = {
 			basename: '123',
 			attributes: { 'face-preview-image': '{}', nbItems: 0 },
-		} as unknown as Collection])
+		} as unknown as Collection
 
 		const wrapper = mount(FaceCover, { props: { baseName: '123' } })
 
