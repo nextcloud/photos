@@ -54,13 +54,20 @@ vi.mock('vue-router', async (importOriginal) => ({
 	useRouter: () => ({ push }),
 }))
 
-/** Stands for the text field, an input forwarding its attributes. */
+/** Stands for the text field, an input forwarding its attributes, with its icon and its trailing button. */
 const TextFieldStub = defineComponent({
 	inheritAttrs: false,
-	props: { modelValue: { type: String, required: true } },
-	emits: ['update:modelValue'],
-	setup(props, { attrs, emit }) {
-		return () => h('input', { ...attrs, value: props.modelValue, onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLInputElement).value) })
+	props: {
+		modelValue: { type: String, required: true },
+		showTrailingButton: { type: Boolean, default: false },
+	},
+	emits: ['update:modelValue', 'trailingButtonClick'],
+	setup(props, { attrs, emit, slots }) {
+		return () => [
+			slots.icon?.(),
+			h('input', { ...attrs, value: props.modelValue, onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLInputElement).value) }),
+			props.showTrailingButton ? h('button', { class: 'trailing-button-stub', onClick: () => emit('trailingButtonClick') }) : null,
+		]
 	},
 })
 
@@ -322,6 +329,91 @@ describe('PhotosSearch', () => {
 
 		expect(wrapper.find('.photos-filter-picker__list').exists()).toBe(false)
 		expect(getSuggestionTexts(wrapper)).toContain('Paris, France')
+		wrapper.unmount()
+	})
+	test('moves the highlight with the arrow keys, and clears it above the first suggestion', async () => {
+		const wrapper = await mountSearch()
+		const input = wrapper.find('input')
+		await type(wrapper, 'pa')
+		const ids = wrapper.findAll('[role="option"]').map((option) => option.attributes('id'))
+
+		await input.trigger('keydown', { key: 'ArrowDown' })
+		await input.trigger('keydown', { key: 'ArrowDown' })
+		expect(input.attributes('aria-activedescendant')).toBe(ids[1])
+		await input.trigger('keydown', { key: 'ArrowUp' })
+		expect(input.attributes('aria-activedescendant')).toBe(ids[0])
+		await input.trigger('keydown', { key: 'ArrowUp' })
+		expect(input.attributes('aria-activedescendant')).toBeUndefined()
+
+		await wrapper.findAll('[role="option"]')[2]!.trigger('mousemove')
+		expect(input.attributes('aria-activedescendant')).toBe(ids[2])
+	})
+
+	test('ignores the navigation keys while nothing is suggested', async () => {
+		const wrapper = await mountSearch()
+		const input = wrapper.find('input')
+		await input.trigger('focusin')
+
+		for (const key of ['ArrowDown', 'Enter', 'Escape', 'a']) {
+			await input.trigger('keydown', { key })
+		}
+
+		expect(input.attributes('aria-activedescendant')).toBeUndefined()
+		expect(wrapper.emitted('selectFilter')).toBeUndefined()
+	})
+
+	test('clears the search with Escape or its trailing button', async () => {
+		const wrapper = await mountSearch()
+		const input = wrapper.find('input')
+
+		await type(wrapper, 'pa')
+		await input.trigger('keydown', { key: 'Escape' })
+		expect((input.element as HTMLInputElement).value).toBe('')
+		expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+
+		await type(wrapper, 'pa')
+		await wrapper.find('.trailing-button-stub').trigger('click')
+		expect((input.element as HTMLInputElement).value).toBe('')
+		expect(wrapper.find('.trailing-button-stub').exists()).toBe(false)
+	})
+
+	test('shows the last photo of an album as its preview', async () => {
+		albums.value = reactive({ a: { basename: 'London', attributes: { 'last-photo': 42 } } })
+		const wrapper = await mountSearch()
+		await type(wrapper, 'lon')
+
+		expect(wrapper.find('[role="option"] img').attributes('src')).toContain('/apps/photos/api/v1/preview/42?x=64&y=64')
+	})
+
+	test('closes the list of a filter button with its button', async () => {
+		const wrapper = await mountSearch({ places: ['1'] })
+		const placesButton = wrapper.findAll('.photos-search__filters button').find((button) => button.text() === 'Places')!
+
+		await placesButton.trigger('click')
+		await flushPromises()
+		expect(wrapper.find('.photos-filter-picker__list').exists()).toBe(true)
+		await placesButton.trigger('click')
+
+		expect(wrapper.find('.photos-filter-picker__list').exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	test('selects the value given by an editor, and closes the list of its filter button', async () => {
+		const editor = markRaw(defineComponent({
+			emits: ['submit'],
+			setup(_, { emit }) {
+				return () => h('button', { class: 'editor-stub', onClick: () => emit('submit', { start: 5, end: 6 }) })
+			},
+		}))
+		getDateOptions.mockResolvedValue([{ filterId: 'date-range', label: 'Custom', editor }])
+		const wrapper = await mountSearch()
+		await type(wrapper, 'custom')
+		await wrapper.findAll('[role="option"]').find((option) => option.text() === 'Custom')!.trigger('click')
+
+		await wrapper.find('.editor-stub').trigger('click')
+
+		expect(wrapper.emitted('selectFilter')).toEqual([[{ filterId: 'date-range', label: 'Custom', editor, value: { start: 5, end: 6 } }]])
+		expect(wrapper.find('.photos-filter-picker__panel').exists()).toBe(false)
 		wrapper.unmount()
 	})
 })

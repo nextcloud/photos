@@ -121,4 +121,48 @@ describe('PhotosFilterPicker', () => {
 		expect(document.activeElement).toBe(wrapper.find('button').element)
 		wrapper.unmount()
 	})
+	test('moves the highlight with Home, End, the arrow keys and the pointer', async () => {
+		const wrapper = await mountPicker(true)
+		const list = wrapper.find('[role="listbox"]')
+		const ids = list.findAll('[role="option"]').map((option) => option.attributes('id'))
+
+		await list.trigger('keydown', { key: 'End' })
+		expect(list.attributes('aria-activedescendant')).toBe(ids[2])
+		await list.trigger('keydown', { key: 'ArrowDown' })
+		expect(list.attributes('aria-activedescendant')).toBe(ids[2])
+		await list.trigger('keydown', { key: 'ArrowUp' })
+		expect(list.attributes('aria-activedescendant')).toBe(ids[1])
+		await list.trigger('keydown', { key: 'Home' })
+		expect(list.attributes('aria-activedescendant')).toBe(ids[0])
+		await list.trigger('keydown', { key: 'ArrowUp' })
+		expect(list.attributes('aria-activedescendant')).toBe(ids[0])
+
+		await list.findAll('[role="option"]')[1]!.trigger('mousemove')
+		expect(list.attributes('aria-activedescendant')).toBe(ids[1])
+		await list.trigger('keydown', { key: 'Enter' })
+		expect(wrapper.emitted('toggle')).toEqual([[options[1]]])
+		wrapper.unmount()
+	})
+
+	test('picks nothing on Enter before an option is highlighted, and ignores other keys', async () => {
+		const wrapper = await mountPicker(true)
+		const list = wrapper.find('[role="listbox"]')
+
+		await list.trigger('keydown', { key: 'Enter' })
+		await list.trigger('keydown', { key: 'a' })
+
+		expect(list.attributes('aria-activedescendant')).toBeUndefined()
+		expect(wrapper.emitted('toggle')).toBeUndefined()
+		expect(wrapper.emitted('update:editing')).toBeUndefined()
+		wrapper.unmount()
+	})
+	test('shows the preview of an option, or says when there is nothing to list', async () => {
+		const wrapper = mount(PhotosFilterPicker, {
+			props: { filter, options: [{ filterId: 'tags', label: 'Paris', value: '1', imgSrc: '/preview/1' }], open: true, isSelected: () => false, editing: null },
+		})
+		expect(wrapper.find('[role="option"] img').attributes('src')).toBe('/preview/1')
+
+		await wrapper.setProps({ options: [] })
+		expect(wrapper.find('.photos-filter-picker__empty').text()).toBe('Nothing to filter by yet')
+	})
 })

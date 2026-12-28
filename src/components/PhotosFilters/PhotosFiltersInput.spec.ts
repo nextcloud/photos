@@ -19,12 +19,20 @@ vi.mock('../../services/PhotosFilters/index.ts', () => ({
 	],
 }))
 
-/** Stands for the select, listing the labels of its options. */
+/** Stands for the select, listing its options with its option slot. */
 const SelectStub = defineComponent({
 	props: { options: { type: Array<FilterOption<unknown>>, required: true } },
-	emits: ['open'],
+	emits: ['open', 'option:selected'],
+	setup(props, { slots }) {
+		return () => h('ul', props.options.map((option) => h('li', slots.option?.(option))))
+	},
+})
+
+/** Stands for the icon of an option, showing its name. */
+const ListItemIconStub = defineComponent({
+	props: { name: { type: String, required: true } },
 	setup(props) {
-		return () => h('ul', props.options.map((option) => h('li', option.label)))
+		return () => props.name
 	},
 })
 
@@ -34,7 +42,7 @@ const SelectStub = defineComponent({
 async function mountInput(selectedFilters: Record<string, unknown[]> = {}) {
 	const wrapper = mount(PhotosFiltersInput, {
 		props: { selectedFilters },
-		global: { stubs: { NcSelect: SelectStub } },
+		global: { stubs: { NcSelect: SelectStub, NcListItemIcon: ListItemIconStub } },
 	})
 	await flushPromises()
 	return wrapper
@@ -71,5 +79,13 @@ describe('PhotosFiltersInput', () => {
 
 		expect(getDateOptions).toHaveBeenCalledTimes(2)
 		expect(wrapper.findAll('li').map((item) => item.text())).toEqual(['Last month', 'Lauris'])
+	})
+	test('selects the options picked in the select', async () => {
+		const wrapper = await mountInput()
+
+		wrapper.findComponent(SelectStub).vm.$emit('option:selected', [{ filterId: 'places', label: 'Lauris', value: 'Lauris' }])
+		await flushPromises()
+
+		expect(wrapper.emitted('selectFilter')).toEqual([[{ filterId: 'places', label: 'Lauris', value: 'Lauris' }]])
 	})
 })
