@@ -126,7 +126,7 @@ class PregeneratePreviewsCommand extends Command {
 	 */
 	private function queueForUser(string $userId, int $limit): array {
 		$userFolder = $this->rootFolder->getUserFolder($userId);
-		$seenFileIds = [];
+		$scanned = 0;
 		$queued = 0;
 
 		foreach ([...Application::IMAGE_MIMES, ...Application::VIDEO_MIMES] as $mimetype) {
@@ -136,10 +136,7 @@ class PregeneratePreviewsCommand extends Command {
 				}
 
 				$fileId = $node->getId();
-				if (isset($seenFileIds[$fileId])) {
-					continue;
-				}
-				$seenFileIds[$fileId] = true;
+				$scanned++;
 
 				if (!$this->preview->isAvailable($node)) {
 					continue;
@@ -153,11 +150,11 @@ class PregeneratePreviewsCommand extends Command {
 				$this->jobList->add(PregeneratePreviewsJob::class, $argument);
 				$queued++;
 				if ($limit > 0 && $queued >= $limit) {
-					return [$queued, \count($seenFileIds)];
+					return [$queued, $scanned];
 				}
 			}
 		}
 
-		return [$queued, \count($seenFileIds)];
+		return [$queued, $scanned];
 	}
 }

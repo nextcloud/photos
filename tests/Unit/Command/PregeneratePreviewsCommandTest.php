@@ -48,7 +48,6 @@ class PregeneratePreviewsCommandTest extends TestCase {
 			->with(Application::APP_ID, PregeneratePreviewsJob::CONFIG_KEY, true)
 			->willReturn(true);
 		$this->rootFolder->method('getUserFolder')->with('alice')->willReturn($this->userFolder);
-		$this->jobList->method('has')->willReturn(false);
 
 		$this->command = new PregeneratePreviewsCommand(
 			$this->rootFolder,
@@ -80,11 +79,16 @@ class PregeneratePreviewsCommandTest extends TestCase {
 		$this->preview->method('isAvailable')->willReturnCallback(fn ($node): bool => $node !== $noPreview);
 
 		$added = [];
+		$queued = [];
+		$this->jobList->method('has')->willReturnCallback(function (string $job, array $argument) use (&$queued): bool {
+			return isset($queued[$argument['fileId']]);
+		});
 		$this->jobList->expects($this->exactly(3))
 			->method('add')
-			->willReturnCallback(function (string $job, array $argument) use (&$added): void {
+			->willReturnCallback(function (string $job, array $argument) use (&$added, &$queued): void {
 				$this->assertSame(PregeneratePreviewsJob::class, $job);
 				$added[] = $argument;
+				$queued[$argument['fileId']] = true;
 			});
 
 		$tester = new CommandTester($this->command);

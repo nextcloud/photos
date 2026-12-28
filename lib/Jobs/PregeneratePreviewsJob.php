@@ -61,12 +61,15 @@ class PregeneratePreviewsJob extends QueuedJob {
 		}
 
 		try {
-			$node = $this->rootFolder->getUserFolder($argument['userId'])->getFirstNodeById($argument['fileId']);
-			if (!$node instanceof File || !$this->preview->isAvailable($node)) {
+			$nodes = $this->rootFolder->getUserFolder($argument['userId'])->getById($argument['fileId']);
+			foreach ($nodes as $node) {
+				if (!$node instanceof File || !$node->isReadable() || !$this->preview->isAvailable($node)) {
+					continue;
+				}
+
+				$this->preview->generatePreviews($node, self::SPECIFICATIONS);
 				return;
 			}
-
-			$this->preview->generatePreviews($node, self::SPECIFICATIONS);
 		} catch (NotFoundException|\InvalidArgumentException $e) {
 			// The file is gone or its content cannot be previewed, which an on-demand request would run into as well.
 			$this->logger->debug('Skipped preview pregeneration of file {fileId}', ['fileId' => $argument['fileId'], 'exception' => $e]);

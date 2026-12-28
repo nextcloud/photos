@@ -43,9 +43,10 @@ class PregeneratePreviewsJobTest extends TestCase {
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->file = $this->createMock(File::class);
+		$this->file->method('isReadable')->willReturn(true);
 
 		$this->rootFolder->method('getUserFolder')->with('alice')->willReturn($this->userFolder);
-		$this->userFolder->method('getFirstNodeById')->with(42)->willReturn($this->file);
+		$this->userFolder->method('getById')->with(42)->willReturn([$this->file]);
 
 		$this->job = new PregeneratePreviewsJob(
 			$this->createMock(ITimeFactory::class),
@@ -111,11 +112,30 @@ class PregeneratePreviewsJobTest extends TestCase {
 	public function testSkipsDeletedFiles(): void {
 		$this->enable();
 		$userFolder = $this->createMock(IUserFolder::class);
-		$userFolder->method('getFirstNodeById')->willReturn(null);
+		$userFolder->method('getById')->willReturn([]);
 		$rootFolder = $this->createMock(IRootFolder::class);
 		$rootFolder->method('getUserFolder')->willReturn($userFolder);
 		$job = new PregeneratePreviewsJob($this->createMock(ITimeFactory::class), $rootFolder, $this->preview, $this->appConfig, $this->logger);
 		$this->preview->expects($this->never())->method('generatePreviews');
+
+		$this->runJob(self::ARGUMENT, $job);
+	}
+
+	public function testSelectsReadableNodeFromMultipleMounts(): void {
+		$this->enable();
+		$unreadableFile = $this->createMock(File::class);
+		$unreadableFile->method('isReadable')->willReturn(false);
+		$readableFile = $this->createMock(File::class);
+		$readableFile->method('isReadable')->willReturn(true);
+
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getById')->with(42)->willReturn([$unreadableFile, $readableFile]);
+		$rootFolder = $this->createMock(IRootFolder::class);
+		$rootFolder->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		$job = new PregeneratePreviewsJob($this->createMock(ITimeFactory::class), $rootFolder, $this->preview, $this->appConfig, $this->logger);
+
+		$this->preview->expects($this->once())->method('isAvailable')->with($readableFile)->willReturn(true);
+		$this->preview->expects($this->once())->method('generatePreviews')->with($readableFile, PregeneratePreviewsJob::SPECIFICATIONS);
 
 		$this->runJob(self::ARGUMENT, $job);
 	}
