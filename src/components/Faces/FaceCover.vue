@@ -54,7 +54,7 @@ const face = computed<Collection | undefined>(() => facesStore.faces[props.baseN
 const cover = computed(() => face.value ? getFaceCover(face.value.basename) : undefined)
 
 const coverUrl = computed<string>(() => {
-	if (!cover.value) {
+	if (!cover.value?.fileid) {
 		return ''
 	}
 
