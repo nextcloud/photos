@@ -10,6 +10,7 @@ namespace OCA\Photos\Listener;
 
 use OCA\Photos\AppInfo\Application;
 use OCA\Photos\Jobs\PregeneratePreviewsJob;
+use OCA\Photos\Service\PreviewGeneratorService;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
@@ -29,6 +30,7 @@ use Psr\Log\LoggerInterface;
 class PreviewPregenerationListener implements IEventListener {
 	public function __construct(
 		private readonly IAppConfig $appConfig,
+		private readonly PreviewGeneratorService $previewGeneratorService,
 		private readonly IJobList $jobList,
 		private readonly IPreview $preview,
 		private readonly LoggerInterface $logger,
@@ -69,6 +71,9 @@ class PreviewPregenerationListener implements IEventListener {
 		}
 
 		if (!PregeneratePreviewsJob::isEnabled($this->appConfig) || !$this->preview->isAvailable($node)) {
+			return;
+		}
+		if ($this->previewGeneratorService->handlesTimelinePreviews($node->getOwner())) {
 			return;
 		}
 

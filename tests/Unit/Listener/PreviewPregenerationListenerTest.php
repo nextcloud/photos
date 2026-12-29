@@ -11,12 +11,14 @@ namespace OCA\Photos\Tests\Listener;
 use OCA\Photos\AppInfo\Application;
 use OCA\Photos\Jobs\PregeneratePreviewsJob;
 use OCA\Photos\Listener\PreviewPregenerationListener;
+use OCA\Photos\Service\PreviewGeneratorService;
 use OCP\BackgroundJob\IJobList;
 use OCP\Files\Events\Node\NodeWrittenEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\IAppConfig;
 use OCP\IPreview;
+use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -24,6 +26,7 @@ use Test\TestCase;
 
 class PreviewPregenerationListenerTest extends TestCase {
 	private IAppConfig&MockObject $appConfig;
+	private PreviewGeneratorService&MockObject $previewGeneratorService;
 	private IJobList&MockObject $jobList;
 	private IPreview&MockObject $preview;
 	private LoggerInterface&MockObject $logger;
@@ -33,6 +36,8 @@ class PreviewPregenerationListenerTest extends TestCase {
 		parent::setUp();
 
 		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->previewGeneratorService = $this->createMock(PreviewGeneratorService::class);
+		$this->previewGeneratorService->method('handlesTimelinePreviews')->willReturn(false);
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->preview = $this->createMock(IPreview::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
@@ -45,6 +50,7 @@ class PreviewPregenerationListenerTest extends TestCase {
 
 		$this->listener = new PreviewPregenerationListener(
 			$this->appConfig,
+			$this->previewGeneratorService,
 			$this->jobList,
 			$this->preview,
 			$this->logger,
@@ -105,7 +111,7 @@ class PreviewPregenerationListenerTest extends TestCase {
 	public function testIgnoresFilesWhenDisabled(): void {
 		$appConfig = $this->createMock(IAppConfig::class);
 		$appConfig->method('getValueBool')->willReturn(false);
-		$listener = new PreviewPregenerationListener($appConfig, $this->jobList, $this->preview, $this->logger);
+		$listener = new PreviewPregenerationListener($appConfig, $this->previewGeneratorService, $this->jobList, $this->preview, $this->logger);
 		$this->jobList->expects($this->never())->method('add');
 
 		$listener->handle(new NodeWrittenEvent($this->file('/alice/files/beach.jpg', 'image/jpeg')));
@@ -114,7 +120,7 @@ class PreviewPregenerationListenerTest extends TestCase {
 	public function testIgnoresFilesWithoutPreviewProvider(): void {
 		$preview = $this->createMock(IPreview::class);
 		$preview->method('isAvailable')->willReturn(false);
-		$listener = new PreviewPregenerationListener($this->appConfig, $this->jobList, $preview, $this->logger);
+		$listener = new PreviewPregenerationListener($this->appConfig, $this->previewGeneratorService, $this->jobList, $preview, $this->logger);
 		$this->jobList->expects($this->never())->method('add');
 
 		$listener->handle(new NodeWrittenEvent($this->file('/alice/files/clip.mp4', 'video/mp4')));
@@ -124,7 +130,7 @@ class PreviewPregenerationListenerTest extends TestCase {
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->jobList->method('has')->willReturn(true);
 		$this->jobList->expects($this->never())->method('add');
-		$listener = new PreviewPregenerationListener($this->appConfig, $this->jobList, $this->preview, $this->logger);
+		$listener = new PreviewPregenerationListener($this->appConfig, $this->previewGeneratorService, $this->jobList, $this->preview, $this->logger);
 
 		$listener->handle(new NodeWrittenEvent($this->file('/alice/files/beach.jpg', 'image/jpeg')));
 	}
@@ -134,8 +140,23 @@ class PreviewPregenerationListenerTest extends TestCase {
 		$this->jobList->method('has')->willReturn(false);
 		$this->jobList->method('add')->willThrowException(new \RuntimeException('Database is gone'));
 		$this->logger->expects($this->once())->method('warning');
-		$listener = new PreviewPregenerationListener($this->appConfig, $this->jobList, $this->preview, $this->logger);
+		$listener = new PreviewPregenerationListener($this->appConfig, $this->previewGeneratorService, $this->jobList, $this->preview, $this->logger);
 
 		$listener->handle(new NodeWrittenEvent($this->file('/alice/files/beach.jpg', 'image/jpeg')));
+	}
+
+	public function testDoesNotQueueWhenPreviewGeneratorCoversAllTimelineSizes(): void {
+		$owner = $this->createMock(IUser::class);
+		$file = $this->file('/alice/files/beach.jpg', 'image/jpeg');
+		$file->method('getOwner')->willReturn($owner);
+		$previewGeneratorService = $this->createMock(PreviewGeneratorService::class);
+		$previewGeneratorService->expects($this->once())
+			->method('handlesTimelinePreviews')
+			->with($owner)
+			->willReturn(true);
+		$listener = new PreviewPregenerationListener($this->appConfig, $previewGeneratorService, $this->jobList, $this->preview, $this->logger);
+		$this->jobList->expects($this->never())->method('add');
+
+		$listener->handle(new NodeWrittenEvent($file));
 	}
 }
