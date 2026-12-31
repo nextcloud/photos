@@ -4,7 +4,11 @@
 -->
 
 <template>
-	<div class="photo-actions" :class="{ 'photo-actions--open': menuOpen }" @click.stop>
+	<div
+		ref="root"
+		class="photo-actions"
+		:class="{ 'photo-actions--open': menuOpen }"
+		@click.stop>
 		<NcActions
 			:aria-label="t('photos', 'Actions for {name}', { name: photo.basename })"
 			forceMenu
@@ -118,7 +122,7 @@ import { showError } from '@nextcloud/dialogs'
 import { Permission } from '@nextcloud/files'
 import { translate as t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
@@ -146,6 +150,8 @@ import { useFilesStore } from '../store/files.ts'
 const props = defineProps<{
 	/** Photo the actions apply to. */
 	photo: PhotoTarget
+	/** Tab index of the button opening the menu, which `NcActions` cannot be given. */
+	tabindex?: number
 }>()
 
 // The photo is gone from the server once it is deleted, but each view keeps
@@ -156,6 +162,8 @@ const emit = defineEmits<{
 
 const filesStore = useFilesStore()
 const collectionsStore = useCollectionsStore()
+
+const root = useTemplateRef<HTMLDivElement>('root')
 
 const menuOpen = ref(false)
 const metadataShown = ref(false)
@@ -177,6 +185,15 @@ const canDelete = computed(() => isLoggedIn && (props.photo.permissions & Permis
 // Tags belong to their own app, and the server refuses to put one on a photo
 // the account cannot write to.
 const canTag = computed(() => areTagsInstalled && canEdit.value)
+
+watch([root, () => props.tabindex], () => {
+	const trigger = root.value?.querySelector<HTMLElement>('.action-item__menutoggle')
+	if (props.tabindex === undefined) {
+		trigger?.removeAttribute('tabindex')
+	} else {
+		trigger?.setAttribute('tabindex', String(props.tabindex))
+	}
+}, { flush: 'post', immediate: true })
 
 // The sharing UI lives in the details sidebar of the Files app, and its API
 // needs a navigation context which the photos app does not set up, so the user

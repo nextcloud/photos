@@ -7,7 +7,8 @@
 		<div
 			ref="rowsContainer"
 			class="vs-rows-container"
-			:style="rowsContainerStyle">
+			:style="rowsContainerStyle"
+			@keydown="onKeydown">
 			<slot :visibleSections="visibleSections" />
 			<slot name="loader" />
 		</div>
@@ -16,16 +17,20 @@
 		v-else
 		ref="rowsContainer"
 		class="vs-rows-container"
-		:style="rowsContainerStyle">
+		:style="rowsContainerStyle"
+		@keydown="onKeydown">
 		<slot :visibleSections="visibleSections" />
 		<slot name="loader" />
 	</div>
 </template>
 
 <script setup lang="ts" generic="I extends TiledItem">
+import type { GridItemHandlers } from '../composables/useGridNavigation.ts'
 import type { TiledItem, TiledSection, TiledSectionRow } from '../services/TiledLayout.ts'
 
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { isRTL } from '@nextcloud/l10n'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, useTemplateRef, watch } from 'vue'
+import { GRID_ITEM_ATTRIBUTE, gridItemRowBox, gridNavigationKey, isGridNavigationKey, nextGridItemId } from '../composables/useGridNavigation.ts'
 import { logger } from '../services/logger.ts'
 import { sectionAtOffset, sectionTop } from '../utils/sectionPosition.ts'
 
@@ -90,6 +95,12 @@ let onScrollHandle: number | null = null
 // Scroll started by `scrollToSection` that has not ended yet.
 let pendingScroll: { key: string, top: number } | null = null
 let scrollEndFallbackTimeout: number | null = null
+// The item of the grid focused last.
+const activeItemId = ref<string | null>(null)
+// The rendered items of the grid that handle keys themselves.
+const gridItems = new Map<string, GridItemHandlers>()
+// The item last reached with shift and an arrow key, while it keeps the focus.
+let shiftSelectedItemId: string | null = null
 
 const visibleSections = computed<VisibleSection<I>[]>(() => {
 	logger.debug('[VirtualScrolling] Computing visible section', { sections: props.sections })
@@ -162,6 +173,37 @@ const visibleSections = computed<VisibleSection<I>[]>(() => {
 	rowIdToKeyMap = visibleItems.reduce((finalMapping, { id, key }) => ({ ...finalMapping, [`${id}`]: key }), {})
 
 	return visibleSections
+})
+
+/**
+ * The item holding the tab stop of the grid: the one focused last while it is
+ * rendered, the first one in view otherwise.
+ */
+const tabbableItemId = computed<string | null>(() => {
+	const rows = visibleSections.value.flatMap((section) => section.rows)
+	if (rows.some((row) => row.items.some((item) => item.id === activeItemId.value))) {
+		return activeItemId.value
+	}
+
+	return (rows.find((row) => row.distance === 0) ?? rows[0])?.items[0]?.id ?? null
+})
+
+provide(gridNavigationKey, {
+	tabbableItemId,
+	setActiveItem: (id: string) => {
+		activeItemId.value = id
+		if (id !== shiftSelectedItemId) {
+			shiftSelectedItemId = null
+		}
+	},
+	registerItem: (id: string, handlers: GridItemHandlers) => {
+		gridItems.set(id, handlers)
+		return () => {
+			if (gridItems.get(id) === handlers) {
+				gridItems.delete(id)
+			}
+		}
+	},
 })
 
 /**
@@ -381,6 +423,67 @@ function updateScrollPosition() {
 		updateRowsOffset()
 		scrollPosition.value = currentScrollTop()
 	})
+}
+
+/**
+ * Move the focus between the items of the grid with the arrow keys. With
+ * shift held, the items moved over are selected: a range starts at the item
+ * the focus leaves, unless shift and an arrow key brought it there.
+ *
+ * @param event - A key pressed anywhere in the grid
+ */
+async function onKeydown(event: KeyboardEvent): Promise<void> {
+	const id = (event.target as HTMLElement).getAttribute(GRID_ITEM_ATTRIBUTE)
+	if (id === null || !isGridNavigationKey(event.key) || event.altKey || event.ctrlKey || event.metaKey) {
+		return
+	}
+
+	event.preventDefault()
+	const nextId = nextGridItemId(props.sections, id, event.key, isRTL())
+	if (nextId === null) {
+		return
+	}
+
+	if (event.shiftKey && shiftSelectedItemId !== id) {
+		gridItems.get(id)?.select(false)
+	}
+
+	await focusItem(nextId)
+
+	if (event.shiftKey) {
+		gridItems.get(nextId)?.select(true)
+		shiftSelectedItemId = nextId
+	}
+}
+
+/**
+ * Scroll the row of an item into view, clear of the content stuck to the top,
+ * and focus the item once it is rendered.
+ *
+ * @param id - The id of the item in the layout
+ */
+async function focusItem(id: string): Promise<void> {
+	const box = gridItemRowBox(props.sections, props.headerHeight, id)
+	if (box === null) {
+		return
+	}
+
+	const rowTop = rowsContainerOffset() + box.top
+	const scrollTop = currentScrollTop()
+	if (rowTop < scrollTop + props.topInset) {
+		scrollContainer.value.scrollTo({ top: rowTop - props.topInset, behavior: 'instant' })
+	} else if (rowTop + box.height > scrollTop + containerHeight.value) {
+		scrollContainer.value.scrollTo({ top: rowTop + box.height - containerHeight.value, behavior: 'instant' })
+	}
+
+	// Renders the rows around the new position without waiting for the scroll event.
+	updateRowsOffset()
+	scrollPosition.value = currentScrollTop()
+	await nextTick()
+
+	rowsContainer.value
+		?.querySelector<HTMLElement>(`[${GRID_ITEM_ATTRIBUTE}="${CSS.escape(id)}"]`)
+		?.focus({ preventScroll: true })
 }
 
 function updateContainerSize() {
