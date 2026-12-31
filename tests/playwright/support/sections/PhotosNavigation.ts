@@ -39,7 +39,7 @@ export class PhotosNavigation {
 	public readonly filters: PhotosFilters
 
 	constructor(public readonly page: Page) {
-		this.filters = new PhotosFilters(page, this.navigation())
+		this.filters = new PhotosFilters(page, this.navigation(), 'Search photos', true)
 	}
 
 	public navigation(): Locator {
@@ -55,17 +55,22 @@ export class PhotosNavigation {
 		return this.navigation().getByRole('link', { name, exact: true })
 	}
 
-	/** The field filtering the timeline by file name. */
+	/** The field searching and filtering the timeline. */
 	public searchInput(): Locator {
-		return this.navigation().getByRole('textbox', { name: 'Search by file name' })
+		return this.navigation().getByRole('combobox', { name: 'Search photos' })
+	}
+
+	/** The chips of the file name filters that are set. */
+	public searchChips(): Locator {
+		return this.navigation().locator('[data-cy-photos-filters-option="name"]')
 	}
 
 	/**
-	 * The button emptying the search field, which is only rendered while the field
-	 * holds something.
+	 * The button removing the file name filter, which is only rendered while one
+	 * is set.
 	 */
 	public clearSearchButton(): Locator {
-		return this.navigation().getByRole('button', { name: 'Clear search' })
+		return this.searchChips().getByRole('button', { name: 'Close' })
 	}
 
 	public settingsButton(): Locator {

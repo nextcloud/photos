@@ -222,8 +222,13 @@ export class TimelinePage {
 	 * @param searchTerm - Term to look for in the file names
 	 */
 	public async search(searchTerm: string): Promise<void> {
+		if (await this.navigation.searchChips().count() > 0) {
+			await this.clearSearch()
+		}
+
 		await this.withRefetch(async () => {
 			await this.searchInput().fill(searchTerm)
+			await this.searchInput().press('Enter')
 		})
 	}
 
