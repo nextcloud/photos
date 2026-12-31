@@ -15,9 +15,10 @@ import PublicAlbumContent from './PublicAlbumContent.vue'
 import { useCollectionsStore } from '../store/collections.ts'
 import { useFilesStore } from '../store/files.ts'
 
-const { open, fetchCollection } = vi.hoisted(() => ({
+const { open, fetchCollection, loading } = vi.hoisted(() => ({
 	open: vi.fn(),
 	fetchCollection: vi.fn(),
+	loading: { files: false },
 }))
 
 vi.mock('@nextcloud/viewer', () => ({ getViewer: () => ({ open }) }))
@@ -27,6 +28,7 @@ vi.mock('vue-router', async (importOriginal) => ({
 	useRoute: () => ({ fullPath: '/' }),
 	useRouter: () => ({ push: vi.fn() }),
 }))
+vi.mock('@nextcloud/vue/components/NcBlurHash', () => ({ default: { render: () => h('canvas') } }))
 vi.mock('../components/FileComponent.vue', () => ({ default: { render: () => h('div') } }))
 vi.mock('../components/FilesListViewer.vue', () => ({ default: { render: () => h('div') } }))
 vi.mock('../composables/useFetchCollectionContent.ts', () => ({
@@ -34,7 +36,7 @@ vi.mock('../composables/useFetchCollectionContent.ts', () => ({
 		fetchCollection,
 		fetchCollectionFiles: async () => [],
 		loadingCollection: ref(false),
-		loadingCollectionFiles: ref(false),
+		loadingCollectionFiles: ref(loading.files),
 		errorFetchingCollection: ref(null),
 		errorFetchingCollectionFiles: ref(null),
 	}),
@@ -68,7 +70,7 @@ async function mountAlbum(fileIds: number[]) {
 		source: `https://cloud.example.org/remote.php/dav/photospublic/${TOKEN}`,
 		owner: 'alice',
 		root: '/photospublic',
-		attributes: { 'original-name': 'Holidays', location: '', nbItems: 0, 'last-photo': -1 },
+		attributes: { 'original-name': 'Holidays', location: 'Lisbon', date: 'March 2024', nbItems: fileIds.length, 'last-photo': -1 },
 	}) as unknown as PublicAlbum
 
 	const collectionsStore = useCollectionsStore()
@@ -104,5 +106,46 @@ describe('PublicAlbumContent slideshow', () => {
 		const wrapper = await mountAlbum([])
 
 		expect(wrapper.find('[data-cy-header-action="slideshow"]').exists()).toBe(false)
+	})
+})
+
+describe('PublicAlbumContent page', () => {
+	beforeEach(() => {
+		setActivePinia(createPinia())
+	})
+
+	test('opens with the album name as its heading and its summary', async () => {
+		const wrapper = await mountAlbum([1])
+
+		expect(wrapper.find('h1').text()).toBe('Holidays')
+		expect(wrapper.find('.album-hero__subtitle').text()).toBe('Lisbon · March 2024 · 1 photo')
+	})
+
+	test('ends with the line naming the app it is shared with', async () => {
+		const wrapper = await mountAlbum([1])
+
+		expect(wrapper.find('.public-album__footer').text()).toBe('Shared with Nextcloud Photos')
+	})
+
+	test('names the app after the branding of the instance', async () => {
+		window._theme = { name: 'ACME Cloud' }
+		const wrapper = await mountAlbum([1])
+		delete window._theme
+
+		expect(wrapper.find('.public-album__footer').text()).toBe('Shared with ACME Cloud Photos')
+	})
+
+	test('shows that the photos are loading', async () => {
+		loading.files = true
+		const wrapper = await mountAlbum([])
+		loading.files = false
+
+		expect(wrapper.find('.public-album__loading').exists()).toBe(true)
+	})
+
+	test('names the browser tab after the album', async () => {
+		await mountAlbum([1])
+
+		expect(document.title.startsWith('Holidays')).toBe(true)
 	})
 })

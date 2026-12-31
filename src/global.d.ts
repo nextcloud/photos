@@ -11,6 +11,11 @@ declare global {
 	}
 
 	interface Window {
+		/** Theming of the instance, set by the server on every page. */
+		_theme?: {
+			/** Name of the instance, as set in the theming settings. */
+			name?: string
+		}
 		OCA: {
 			Dashboard: {
 				register(name: string, callback: (el: HTMLElement) => void): void
