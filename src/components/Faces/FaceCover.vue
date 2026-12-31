@@ -9,7 +9,9 @@
 			<img
 				class="face-cover__image"
 				:src="coverUrl"
-				:style="coverDimensions">
+				:style="coverDimensions"
+				loading="lazy"
+				decoding="async">
 		</div>
 		<div class="face-cover__details">
 			<div v-if="!baseName.match(/^[0-9]+$/)" class="face-cover__details__first-line">
@@ -17,7 +19,7 @@
 					{{ baseName }}
 				</span>
 			</div>
-			<div v-if="!small" class="face-cover__details__second-line">
+			<div v-if="!small && face" class="face-cover__details__second-line">
 				{{ n('photos', '%n photos', '%n photos', face.attributes.nbItems) }}
 			</div>
 		</div>
@@ -47,12 +49,12 @@ const facesStore = useFacesStore()
 useFetchFaces()
 const { getFaceCover, getCoverStyle } = useFaceCover()
 
-const face = computed<Collection>(() => facesStore.faces[props.baseName])
+const face = computed<Collection | undefined>(() => facesStore.faces[props.baseName])
 
-const cover = computed(() => getFaceCover(face.value.basename))
+const cover = computed(() => face.value ? getFaceCover(face.value.basename) : undefined)
 
 const coverUrl = computed<string>(() => {
-	if (!cover.value) {
+	if (!cover.value?.fileid) {
 		return ''
 	}
 
@@ -60,7 +62,7 @@ const coverUrl = computed<string>(() => {
 })
 
 const coverDimensions = computed(() => {
-	if (!cover.value) {
+	if (!cover.value || !face.value) {
 		return {}
 	}
 
