@@ -32,6 +32,7 @@ class OriginalDateTimeMetadataProvider implements IEventListener {
 	public array $regexpToDateFormatMap = [
 		'/^[A-Z]{3,4}_([0-9]{8}_[0-9]{6})/' => 'Ymd_Gis', // Covers prefixes like "IMG_", "PANO_", "PXL_" and others
 		'/^([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2}).+/' => 'Y-m-d-G-i-s',
+		'/^([0-9]{2}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2}) /' => 'y-m-d G-i-s', // Default names of the Nextcloud iOS app
 	];
 
 	private function dateToTimestamp(string $format, string $date, File $node): int|false {
@@ -134,6 +135,13 @@ class OriginalDateTimeMetadataProvider implements IEventListener {
 				$metadata->setInt(self::METADATA_KEY, $timestampOriginal, true);
 				return;
 			}
+		}
+
+		// Fallback to the creation time, which is 0 when the client did not send one.
+		$creationTime = $node->getCreationTime();
+		if ($creationTime > 0) {
+			$metadata->setInt(self::METADATA_KEY, $creationTime, true);
+			return;
 		}
 
 		// Fallback to the mtime.

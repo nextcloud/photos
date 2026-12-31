@@ -35,6 +35,56 @@ class OriginalDateTimeMetadataProviderTest extends TestCase {
 		);
 	}
 
+	public function testParsesIosAppFileName(): void {
+		$this->assertFallbackDateTime(
+			'21-12-25 01-35-31 0001.jpg',
+			0,
+			(new \DateTime('2021-12-25 01:35:31'))->getTimestamp(),
+		);
+	}
+
+	public function testPrefersCreationTimeOverMTime(): void {
+		$this->assertFallbackDateTime('photo.jpg', 1640396131, 1640396131);
+	}
+
+	public function testUsesMTimeWithoutCreationTime(): void {
+		$this->assertFallbackDateTime('photo.jpg', 0, 1759319235);
+	}
+
+	private function assertFallbackDateTime(
+		string $name,
+		int $creationTime,
+		int $expectedTimestamp,
+	): void {
+		$storage = $this->createMock(IStorage::class);
+		$storage->method('isLocal')->willReturn(true);
+
+		$file = $this->createMock(File::class);
+		$file->method('getStorage')->willReturn($storage);
+		$file->method('getMimeType')->willReturn('image/jpeg');
+		$file->method('getName')->willReturn($name);
+		$file->method('getCreationTime')->willReturn($creationTime);
+		$file->method('getMTime')->willReturn(1759319235);
+
+		$metadata = $this->createMock(IFilesMetadata::class);
+		$metadata->method('hasKey')->willReturn(false);
+		$metadata
+			->expects($this->once())
+			->method('setInt')
+			->with(
+				OriginalDateTimeMetadataProvider::METADATA_KEY,
+				$expectedTimestamp,
+				true,
+			)
+			->willReturnSelf();
+
+		$logger = $this->createMock(LoggerInterface::class);
+		$provider = new OriginalDateTimeMetadataProvider($logger);
+
+		$event = new MetadataLiveEvent($file, $metadata);
+		$provider->handle($event);
+	}
+
 	private function assertOriginalDateTime(
 		string $dateTimeOriginal,
 		string $offsetTimeOriginal,
