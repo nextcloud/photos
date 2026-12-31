@@ -29,6 +29,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import ImageMultipleOutline from 'vue-material-design-icons/ImageMultipleOutline.vue'
+import { collectionRoute } from '../../utils/collectionRoute.ts'
 
 const props = defineProps<{
 	coverUrl: string
@@ -38,7 +39,7 @@ const props = defineProps<{
 }>()
 
 const coverLoadingError = ref(false)
-const link = computed(() => `${props.parentRoute}/${encodeURIComponent(props.collectionName)}`)
+const link = computed(() => collectionRoute(props.parentRoute, props.collectionName))
 </script>
 
 <style lang="scss" scoped>

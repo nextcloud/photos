@@ -87,6 +87,7 @@ import CollectionsList from '../components/Collection/CollectionsList.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
 import { useFetchCollections } from '../composables/useFetchCollections.ts'
 import { albumsExtraProps, albumsPrefix, useAlbumsStore } from '../store/albums.ts'
+import { collectionRoute } from '../utils/collectionRoute.ts'
 
 const router = useRouter()
 const isMobile = useIsSmallMobile()
@@ -114,7 +115,7 @@ function fetchAlbums() {
 
 function handleAlbumCreated({ album }: { album: Collection }) {
 	showAlbumCreationForm.value = false
-	router.push(`/albums/${album.basename}`)
+	router.push(collectionRoute('/albums', album.basename))
 }
 
 onBeforeMount(() => {
