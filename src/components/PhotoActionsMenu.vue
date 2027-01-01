@@ -118,7 +118,7 @@ import { showError } from '@nextcloud/dialogs'
 import { Permission } from '@nextcloud/files'
 import { translate as t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
@@ -134,7 +134,6 @@ import Star from 'vue-material-design-icons/Star.vue'
 import StarOutline from 'vue-material-design-icons/StarOutline.vue'
 import TagMultipleOutline from 'vue-material-design-icons/TagMultipleOutline.vue'
 import TrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
-import AlbumPicker from './Albums/AlbumPicker.vue'
 import PhotoMetadataDialog from './PhotoMetadataDialog.vue'
 import PhotoMetadataEditDialog from './PhotoMetadataEditDialog.vue'
 import PhotoTagsDialog from './PhotoTagsDialog.vue'
@@ -153,6 +152,8 @@ const props = defineProps<{
 const emit = defineEmits<{
 	(event: 'deleted', photo: PhotoTarget): void
 }>()
+
+const AlbumPicker = defineAsyncComponent(() => import('./Albums/AlbumPicker.vue'))
 
 const filesStore = useFilesStore()
 const collectionsStore = useCollectionsStore()
