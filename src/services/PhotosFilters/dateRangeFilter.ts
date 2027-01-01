@@ -8,7 +8,6 @@ import type { PhotosFilter } from './PhotosFilter.ts'
 import calendarMonthSvg from '@mdi/svg/svg/calendar-month.svg?raw'
 import { t } from '@nextcloud/l10n'
 import { spawnDialog } from '@nextcloud/vue/functions/dialog'
-import CustomDateRangePickerDialog from '../../components/PhotosFilters/CustomDateRangePickerDialog.vue'
 import DateRangeOption from '../../components/PhotosFilters/DateRangeOption.vue'
 
 export type DateRangeValueType = { start: number, end: number }
@@ -44,6 +43,7 @@ export const dateRangeFilter: PhotosFilter<DateRangeValueType> = {
 				label: t('photos', 'Custom…'),
 				value: undefined,
 				async getValue() {
+					const { default: CustomDateRangePickerDialog } = await import('../../components/PhotosFilters/CustomDateRangePickerDialog.vue')
 					return await spawnDialog(CustomDateRangePickerDialog)
 				},
 			},
