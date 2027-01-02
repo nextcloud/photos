@@ -217,13 +217,19 @@
 				<StarOutline />
 			</template>
 			<template #default="{ file, isHeader }">
-				<h2
+				<SelectableSectionHeader
 					v-if="isHeader"
-					:id="`file-picker-section-header-${file.id}`"
-					class="section-header">
-					<b>{{ formatMonth(file.id) }}</b>
-					{{ formatYear(file.id) }}
-				</h2>
+					:state="sectionSelectionState(fileIdsByMonth[file.id] ?? [])"
+					:label="t('photos', 'Select all photos of {date}', { date: formatMonthAndYear(file.id) })"
+					:selectionActive="selectedFileIds.length > 0"
+					@update:selected="(value) => onSectionSelectToggle(fileIdsByMonth[file.id] ?? [], value)">
+					<h2
+						:id="`file-picker-section-header-${file.id}`"
+						class="section-header">
+						<b>{{ formatMonth(file.id) }}</b>
+						{{ formatYear(file.id) }}
+					</h2>
+				</SelectableSectionHeader>
 				<FileComponent
 					v-else
 					:file="files[file.id]"
@@ -311,6 +317,7 @@ import FileComponent from '../components/FileComponent.vue'
 import FilesListViewer from '../components/FilesListViewer.vue'
 import HeaderNavigation from '../components/HeaderNavigation.vue'
 import PhotoCompare from '../components/PhotoCompare.vue'
+import SelectableSectionHeader from '../components/SelectableSectionHeader.vue'
 import PhotosSourceLocationsSettings from '../components/Settings/PhotosSourceLocationsSettings.vue'
 import { useFetchFiles } from '../composables/useFetchFiles.ts'
 import { useFilesByMonth } from '../composables/useFilesByMonth.ts'
@@ -323,7 +330,7 @@ import { useFilesStore } from '../store/files.ts'
 import { useFilterStore } from '../store/filters.ts'
 import { configChangedEvent } from '../store/userConfig.ts'
 import { canDeleteOthers, photosToCompare } from '../utils/compareSelection.ts'
-import { formatMonth, formatYear } from '../utils/dateUtils.ts'
+import { formatMonth, formatMonthAndYear, formatYear } from '../utils/dateUtils.ts'
 
 const props = withDefaults(defineProps<{
 	onlyFavorites?: boolean
@@ -388,7 +395,7 @@ const { fileIdsByMonthUngrouped, burstStacks, fileIdsByMonth, monthsList } = use
 // into it have no tile of their own to be picked from, and favoriting,
 // downloading or deleting a part of a burst would silently leave the rest
 // behind.
-const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(
+const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, onSectionSelectToggle, sectionSelectionState, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(
 	() => monthsList.value.flatMap((month) => fileIdsByMonth.value[month]),
 	(fileId) => burstStacks.value[fileId]?.memberIds ?? [fileId],
 )

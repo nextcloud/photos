@@ -89,12 +89,18 @@
 			@selectAll="selectAll"
 			@focusout="onFocusOut">
 			<template #default="{ file, isHeader }">
-				<h3
+				<SelectableSectionHeader
 					v-if="isHeader"
-					:id="`photos-picker-section-header-${file.id}`"
-					class="section-header">
-					{{ dateMonthAndYear(file.id) }}
-				</h3>
+					:state="sectionSelectionState(fileIdsByMonth[file.id] ?? [])"
+					:label="t('photos', 'Select all photos of {date}', { date: dateMonthAndYear(file.id) })"
+					:selectionActive="selectedFileIds.length > 0"
+					@update:selected="(value) => onSectionSelectToggle(fileIdsByMonth[file.id] ?? [], value)">
+					<h3
+						:id="`photos-picker-section-header-${file.id}`"
+						class="section-header">
+						{{ dateMonthAndYear(file.id) }}
+					</h3>
+				</SelectableSectionHeader>
 
 				<FileComponent
 					v-else
@@ -124,6 +130,7 @@ import NcUploadPicker from '@nextcloud/vue/components/NcUploadPicker'
 import ImagePlusOutline from 'vue-material-design-icons/ImagePlusOutline.vue'
 import FileComponent from './FileComponent.vue'
 import FilesListViewer from './FilesListViewer.vue'
+import SelectableSectionHeader from './SelectableSectionHeader.vue'
 import { useAbortController } from '../composables/useAbortController.ts'
 import { useFetchFiles } from '../composables/useFetchFiles.ts'
 import { useFilesByMonth } from '../composables/useFilesByMonth.ts'
@@ -181,7 +188,7 @@ const photosLocationFolder = computed(() => userConfigStore.photosLocationFolder
 
 const { fileIdsByMonth, monthsList } = useFilesByMonth(fetchedFileIds, files)
 
-const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, resetSelection } = useFilesSelection(() => monthsList.value.flatMap((month) => fileIdsByMonth.value[month]))
+const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, onSectionSelectToggle, sectionSelectionState, selectAll, resetSelection } = useFilesSelection(() => monthsList.value.flatMap((month) => fileIdsByMonth.value[month]))
 
 // The month highlighted in the navigation: the newest one while the list has
 // not reported a month.
@@ -274,7 +281,6 @@ function dateMonthAndYear(date: string) {
 		.section-header {
 			font-weight: bold;
 			font-size: 20px;
-			padding: 8px 0 4px 0;
 		}
 
 		:deep(.empty-content) {

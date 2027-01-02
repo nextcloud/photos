@@ -14,6 +14,8 @@ export type FileSelectToggle = {
 	range?: boolean
 }
 
+export type SectionSelectionState = 'none' | 'some' | 'all'
+
 export type FileSelectRectangle = {
 	fileIds: string[]
 	additive: boolean
@@ -52,6 +54,8 @@ export function useFilesSelection(
 	selectedFileIds: ComputedRef<string[]>
 	onFileSelectToggle: (toggle: FileSelectToggle) => void
 	onFileSelectRectangle: (rectangle: FileSelectRectangle) => void
+	onSectionSelectToggle: (fileIds: string[], value: boolean) => void
+	sectionSelectionState: (fileIds: string[]) => SectionSelectionState
 	selectAll: () => void
 	onUncheckFiles: (fileIds: string[]) => void
 	resetSelection: () => void
@@ -124,6 +128,37 @@ export function useFilesSelection(
 		setRangeAnchor(fileIds.at(-1))
 	}
 
+	/**
+	 * @param fileIds - Tiles of the section, e.g. the photos of a month
+	 * @param value - Whether they are selected
+	 */
+	function onSectionSelectToggle(fileIds: string[], value: boolean): void {
+		fileIds
+			.flatMap((fileId) => expandFileId(fileId))
+			.forEach((fileId) => {
+				if (value) {
+					selection.value[fileId] = true
+				} else {
+					delete selection.value[fileId]
+				}
+			})
+
+		setRangeAnchor(value ? fileIds.at(-1) : undefined)
+	}
+
+	/**
+	 * @param fileIds - Tiles of the section, e.g. the photos of a month
+	 */
+	function sectionSelectionState(fileIds: string[]): SectionSelectionState {
+		const expandedFileIds = fileIds.flatMap((fileId) => expandFileId(fileId))
+		const selectedCount = expandedFileIds.filter((fileId) => selection.value[fileId]).length
+
+		if (selectedCount === 0) {
+			return 'none'
+		}
+		return selectedCount === expandedFileIds.length ? 'all' : 'some'
+	}
+
 	function selectAll(): void {
 		const fileIds = toValue(orderedFileIds)
 		selection.value = { ...selection.value, ...selectedTiles(fileIds) }
@@ -151,6 +186,8 @@ export function useFilesSelection(
 		selectedFileIds,
 		onFileSelectToggle,
 		onFileSelectRectangle,
+		onSectionSelectToggle,
+		sectionSelectionState,
 		selectAll,
 		onUncheckFiles,
 		resetSelection,
