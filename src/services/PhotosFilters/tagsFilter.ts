@@ -102,6 +102,7 @@ async function fetchFileIdsOfTags(tagIds: TagsValueType[]): Promise<number[]> {
 export const tagsFilter: PhotosFilter<TagsValueType> = {
 	id: tagsFilterId,
 	icon: tagSvg,
+	groupLabel: t('photos', 'Tags'),
 	renderOptionComponent: TagOption,
 	optionsChange: true,
 	async getOptions() {
