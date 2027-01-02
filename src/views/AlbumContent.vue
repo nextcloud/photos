@@ -266,6 +266,7 @@ import { albumFilesExtraProps, albumsExtraProps, useAlbumsStore } from '../store
 import { useCollectionsStore } from '../store/collections.ts'
 import { useFilesStore } from '../store/files.ts'
 import { pickAlbumCover } from '../utils/albumCover.ts'
+import { collectionRoute } from '../utils/collectionRoute.ts'
 
 const props = withDefaults(defineProps<{
 	albumName?: string
@@ -367,7 +368,7 @@ async function handleAlbumUpdate({ album, changes = [] }: { album: Collection, c
 	showEditAlbumForm.value = false
 
 	if (changes.includes('name')) {
-		await router.push(`/albums/${album.basename}`)
+		await router.push(collectionRoute('/albums', album.basename))
 	}
 
 	if (changes.includes('filters')) {

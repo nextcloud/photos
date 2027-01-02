@@ -322,6 +322,7 @@ import { useCollectionsStore } from '../store/collections.ts'
 import { useFilesStore } from '../store/files.ts'
 import { useFilterStore } from '../store/filters.ts'
 import { configChangedEvent } from '../store/userConfig.ts'
+import { collectionRoute } from '../utils/collectionRoute.ts'
 import { canDeleteOthers, photosToCompare } from '../utils/compareSelection.ts'
 import { formatMonth, formatYear } from '../utils/dateUtils.ts'
 
@@ -545,7 +546,7 @@ function handleUserConfigChange({ key }: { key: string }) {
 
 function handleFormCreationDone({ album }: { album: Collection }) {
 	showAlbumCreationForm.value = false
-	router.push(`/albums/${album.basename}`)
+	router.push(collectionRoute('/albums', album.basename))
 }
 
 function downloadSelectedFiles() {
