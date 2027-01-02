@@ -95,7 +95,9 @@ const appContent = document.getElementById('app-content-vue')
 
 const files = computed(() => filesStore.files)
 
-const sortedCollectionFileIds = computed(() => props.collectionFileIds.toSorted((fileId1, fileId2) => files.value[fileId1].attributes.timestamp < files.value[fileId2].attributes.timestamp ? -1 : 1))
+const sortedCollectionFileIds = computed(() => props.collectionFileIds
+	.filter((fileId) => files.value[fileId] !== undefined)
+	.toSorted((fileId1, fileId2) => files.value[fileId1].attributes.timestamp < files.value[fileId2].attributes.timestamp ? -1 : 1))
 
 const { selection, selectedFileIds, onFileSelectToggle, onFileSelectRectangle, selectAll, onUncheckFiles, resetSelection } = useFilesSelection(sortedCollectionFileIds)
 

@@ -88,6 +88,17 @@ describe('CollectionContent slideshow', () => {
 		expect(options).toEqual({ enableSidebar: false, startSlideshow: true })
 	})
 
+	test('leaves out the files missing from the store', () => {
+		const hidden = photo(11, 1700000000)
+		hidden.attributes.hidden = true
+		useFilesStore().appendFiles([photo(10, 1720000000), hidden, photo(12, 1710504000)])
+
+		mountHeader(['10', '11', '12']).startSlideshow()
+
+		const [list] = open.mock.calls[0]
+		expect(list.map((file: File) => file.fileid)).toEqual([12, 10])
+	})
+
 	test('does not open the viewer for an empty collection', () => {
 		mountHeader([]).startSlideshow()
 
